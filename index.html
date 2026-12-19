@@ -572,7 +572,7 @@ button { -webkit-tap-highlight-color: transparent; }
               holes.map((h, i) => el('td', null, mark(vals[i], p[h - 1]))),
               el('td', { class: 'sum' }, done.length ? String(sumOf(done)) : ''));
           }),
-          el('tr', { class: 'hcp' }, el('th', { class: 'lbl', scope: 'row' }, 'Handicap'), holes.map(h => el('td', null, String(HOLE_HCP[h - 1]))), el('td', { class: 'sum' }, '')))));
+          el('tr', { class: 'hcp' }, el('th', { class: 'lbl', scope: 'row', title: 'Hole handicap' }, 'Hcp'), holes.map(h => el('td', null, String(HOLE_HCP[h - 1]))), el('td', { class: 'sum' }, '')))));
   }
   function totals(teamList) {
     const mine = myTeam();
