@@ -368,8 +368,9 @@ dialog.sheet.shim[open] { position: fixed; top: 0; left: 0; right: 0; z-index: 1
     sheet.showModal = () => { sheet.open = true; sheet.setAttribute('open', ''); document.documentElement.style.overflow = 'hidden'; };
     sheet.close = () => { if (!sheet.open) return; sheet.open = false; sheet.removeAttribute('open'); document.documentElement.style.overflow = ''; if (sheet.onclose) sheet.onclose(); };
   }
-  let sheetRender = null, sheetLocked = false;
-  function openSheet(title, render, { onClose } = {}) {
+  let sheetRender = null, sheetLocked = false, sheetSwipe = false, sheetInHistory = false, closingFromBack = false, backPendingUntil = 0;
+  function openSheet(title, render, { onClose, swipe } = {}) {
+    sheetSwipe = !!swipe;
     sheetRender = () => {
       const keepScroll = sheet.scrollTop;
       const active = document.activeElement;
@@ -383,11 +384,47 @@ dialog.sheet.shim[open] { position: fixed; top: 0; left: 0; right: 0; z-index: 1
       sheet.scrollTop = keepScroll;
       if (keepFocus) { const again = sheet.querySelector(`[data-keep="${keepFocus}"]`); if (again) again.focus(); }
     };
-    sheet.onclose = () => { sheetRender = null; sheetLocked = false; if (onClose) onClose(); };
+    sheet.onclose = () => {
+      sheetRender = null; sheetLocked = false; sheetSwipe = false;
+      sheet.style.transform = ''; sheet.style.transition = '';
+      // Closed with the Close button or a swipe: drop the history entry we added, so Back stays on this site.
+      if (sheetInHistory && !closingFromBack) { sheetInHistory = false; backPendingUntil = Date.now() + 350; history.back(); }
+      closingFromBack = false;
+      if (onClose) onClose();
+    };
     sheetRender();
-    if (!sheet.open) sheet.showModal();
+    if (!sheet.open) {
+      sheet.showModal();
+      // Give each open screen a history entry, so the iPhone back swipe returns to the leaderboard.
+      const push = () => { if (!sheet.open || sheetInHistory) return; try { history.pushState({ tcSheet: 1 }, ''); sheetInHistory = true; } catch (e) { sheetInHistory = false; } };
+      const wait = backPendingUntil - Date.now();
+      if (wait > 0) setTimeout(push, wait); else push();
+    }
     sheet.scrollTop = 0;
   }
+  window.addEventListener('popstate', () => {
+    if (Date.now() < backPendingUntil) return;   // our own step back after a Close
+    if (sheetInHistory) { sheetInHistory = false; if (sheet.open) { closingFromBack = true; sheet.close(); } }
+  });
+  // Scorecards: swipe left or right with your thumb to go back to the leaderboard.
+  (() => {
+    let sx = null, sy = 0, t0 = 0;
+    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    sheet.addEventListener('touchstart', e => {
+      if (!sheetSwipe || e.touches.length !== 1) { sx = null; return; }
+      sx = e.touches[0].clientX; sy = e.touches[0].clientY; t0 = Date.now();
+    }, { passive: true });
+    sheet.addEventListener('touchend', e => {
+      if (!sheetSwipe || sx == null) return;
+      const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+      sx = null;
+      if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.6 || Date.now() - t0 > 900) return;
+      if (reduce) { closeSheet(); return; }
+      sheet.style.transition = 'transform 180ms cubic-bezier(0.16, 1, 0.3, 1)';
+      sheet.style.transform = `translateX(${dx < 0 ? '-' : ''}100%)`;
+      setTimeout(() => closeSheet(), 170);
+    }, { passive: true });
+  })();
   const closeSheet = force => { if (sheet.open && (!sheetLocked || force === true)) sheet.close(); };
   sheet.addEventListener('cancel', e => { if (sheetLocked) e.preventDefault(); });
   sheet.addEventListener('click', e => { if (e.target === sheet || (e.target.closest && e.target.closest('[data-close]'))) closeSheet(); });
@@ -673,7 +710,7 @@ dialog.sheet.shim[open] { position: fixed; top: 0; left: 0; right: 0; z-index: 1
         el('span', null, el('span', { class: 'mk o1' }), 'Bogey'), el('span', null, el('span', { class: 'mk o2' }), 'Double or worse')));
   }
   function fullCardSheet() {
-    openSheet(() => (ev && ev.name) || 'Scorecard', () => ({ body: teams.length ? [nine(1, teams), nine(10, teams), totals(teams)] : el('p', null, 'No teams yet.') }));
+    openSheet(() => (ev && ev.name) || 'Scorecard', () => ({ body: teams.length ? [el('p', { class: 'sub center', style: 'margin:-4px 0 10px' }, 'Swipe left or right to go back.'), nine(1, teams), nine(10, teams), totals(teams)] : el('p', null, 'No teams yet.') }), { swipe: true });
   }
   function teamCardSheet(teamId) {
     openSheet(() => { const t = teamById(teamId); return t ? t.name : 'Scorecard'; }, () => {
@@ -688,7 +725,7 @@ dialog.sheet.shim[open] { position: fixed; top: 0; left: 0; right: 0; z-index: 1
         el('p', { class: 'sub' }, playersOf(t).join(' and '), t.start_hole && t.start_hole !== 1 ? `. Starts on hole ${t.start_hole}.` : ''),
         nine(1, [t]), nine(10, [t]), totals([t])
       ], foot: edit };
-    });
+    }, { swipe: true });
   }
 
   /* ---------- Keep score ---------- */
