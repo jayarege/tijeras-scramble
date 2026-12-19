@@ -240,6 +240,9 @@ dialog.sheet.shim[open] { position: fixed; top: 0; left: 0; right: 0; z-index: 1
 .par-grid label { display: grid; gap: 3px; text-align: center; font-size: 11px; font-weight: 700; color: var(--muted); }
 .par-grid select { width: 100%; min-height: 40px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); font: 700 16px/1 var(--body); text-align: center; text-align-last: center; }
 .phones { margin: 0; padding: 0; list-style: none; }
+.fix-list { display: grid; gap: 8px; }
+.fix-list .btn { justify-content: flex-start; gap: 10px; min-height: 52px; font-size: 16px; }
+.fix-list .face { width: 30px; height: 30px; }
 .phones li { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
 .phones li span { flex: 1; min-width: 0; }
 .phones small { display: block; color: var(--muted); font-size: 12px; }
@@ -395,7 +398,7 @@ dialog.sheet.shim[open] { position: fixed; top: 0; left: 0; right: 0; z-index: 1
   const saveTimers = new Map();
   let claimed = new Set(), claimedRows = [], claimsLoaded = false;
   let me = null;                // { team, player, token }
-  let adminKey = store.get(ADMIN_KEY), isAdmin = false;
+  let adminKey = null, isAdmin = false;   // admin = the phone that picked Jack (set in the database)
   let liveOK = false;
   let tee = store.get(TEE_KEY); if (!YARDS[tee]) tee = 'Blue';
 
@@ -460,7 +463,7 @@ dialog.sheet.shim[open] { position: fixed; top: 0; left: 0; right: 0; z-index: 1
       claimsLoaded = true;
     } catch (e) { /* keep last */ }
     // Admin reset this player, or the team changed: forget the key so they can pick again.
-    if (claimsLoaded && me && !claimed.has(ckey(me.team, me.player))) { me = null; store.del(ME_KEY); }
+    if (claimsLoaded && me && !claimed.has(ckey(me.team, me.player))) { me = null; store.del(ME_KEY); isAdmin = false; adminKey = null; }
   }
   async function loadAll() {
     try {
@@ -557,7 +560,9 @@ dialog.sheet.shim[open] { position: fixed; top: 0; left: 0; right: 0; z-index: 1
       b.onclick = () => (canEdit(mine) ? scoreSheet(mine.id) : teamCardSheet(mine.id));
       const link = el('button', { type: 'button', class: 'linkbtn' }, 'My link');
       link.onclick = () => linkSheet(false);
-      actions.append(b, el('p', { class: 'me-line' }, `You're ${me.player}. `, link));
+      let adm = null;
+      if (isAdmin) { adm = el('button', { type: 'button', class: 'linkbtn' }, 'Admin tools'); adm.onclick = adminSheet; }
+      actions.append(b, el('p', { class: 'me-line' }, `You're ${me.player}. `, link, adm ? [' ', adm] : null));
     } else if (!final && teams.length) {
       const b = el('button', { type: 'button', class: 'btn block' }, 'Who are you? Tap to keep score');
       b.onclick = () => pickMe();
@@ -570,11 +575,6 @@ dialog.sheet.shim[open] { position: fixed; top: 0; left: 0; right: 0; z-index: 1
     if (waiting) {
       const r = el('button', { type: 'button', class: 'linkbtn' }, 'Retry now'); r.onclick = retryAll;
       actions.append(el('p', { class: 'me-line', style: 'color:var(--gold)' }, `${waiting} ${waiting === 1 ? 'score is' : 'scores are'} waiting to save. `, r));
-    }
-    if (isAdmin) {
-      const a = el('button', { type: 'button', class: 'btn ghost block' }, 'Admin');
-      a.onclick = adminSheet;
-      actions.append(a);
     }
     put(home, board, actions);
   }
@@ -660,6 +660,7 @@ dialog.sheet.shim[open] { position: fixed; top: 0; left: 0; right: 0; z-index: 1
       const t = teamById(teamId);
       if (!t) return { body: el('p', null, 'That team is no longer in the field.') };
       if (!canEdit(t)) return { body: [el('p', null, scoringOpen() ? "This phone can't score for this team." : 'Scoring is closed. Final scores are on the leaderboard.')], foot: el('button', { type: 'button', class: 'btn block', data: { close: '1' } }, 'Done') };
+      const adminEdit = isAdmin && !(me && me.team === t.id);
       const p = pars(), par = p[hole - 1], cur = strokesAt(t.id, hole), k = key(t.id, hole);
       const order = holeOrder(t), idx = order.indexOf(hole);
       const go = h => { hole = h; sheetRender(); };
@@ -682,6 +683,7 @@ dialog.sheet.shim[open] { position: fixed; top: 0; left: 0; right: 0; z-index: 1
       const mate = me && me.team === t.id ? playersOf(t).filter(n => n !== me.player) : [];
       return { body: [
         el('div', { class: 'holebar' }, prev, el('div', { class: 'hn' }, el('b', null, `Hole ${hole}`), el('span', null, `Par ${par}`), el('span', { class: `badge${isAlt(hole) ? ' alt' : ''}` }, isAlt(hole) ? 'Alt shot' : 'Scramble'), el('span', { class: 'info' }, `${YARDS[tee][hole - 1]} yards from the ${tee} tees. Handicap ${HOLE_HCP[hole - 1]}.`)), next),
+        adminEdit ? el('p', { class: 'sub center', style: 'margin:0 0 4px;color:var(--gold)' }, `Admin: editing ${t.name}'s card`) : null,
         el('div', { class: 'stepper' }, minus, el('output', { class: cur == null ? 'empty-v' : '', 'aria-live': 'polite' }, cur == null ? '-' : String(cur)), plus),
         el('p', { class: `rel${diff != null && diff < 0 ? ' under' : ''}` }, rel),
         el('p', { class: `savestate ${state[0]}` }, state[1], clear ? [' ', clear] : null),
@@ -716,6 +718,7 @@ dialog.sheet.shim[open] { position: fixed; top: 0; left: 0; right: 0; z-index: 1
           if (res !== 'claimed' && res !== 'yours') { claimed.add(ckey(picking.team, picking.player)); err = `${picking.player} is already set up on another phone. If that's wrong, ask Jack to reset it.`; picking = null; busy = false; sheetRender(); return; }
           me = { team: picking.team, player: picking.player, token }; store.set(ME_KEY, JSON.stringify(me)); store.del(WATCH_KEY);
           claimed.add(ckey(me.team, me.player));
+          await checkAdmin();
           closeSheet(true); renderHome();
           const teamId = me.team;
           setTimeout(() => linkSheet(true, () => (then ? then() : scoreSheet(teamId))), 150);
@@ -772,6 +775,7 @@ dialog.sheet.shim[open] { position: fixed; top: 0; left: 0; right: 0; z-index: 1
       const res = await rpc('tc_claim_player', { p_team: team, p_player: player, p_token: token });
       if (res === 'yours' || res === 'claimed') {
         me = { team, player, token }; store.set(ME_KEY, JSON.stringify(me)); store.del(WATCH_KEY); claimed.add(ckey(team, player));
+        await checkAdmin();
         if (sheet.open) closeSheet(true);
         render(); toast(`Welcome back, ${player}.`);
       } else toast('That link is out of date. Ask Jack to reset you.');
@@ -780,8 +784,10 @@ dialog.sheet.shim[open] { position: fixed; top: 0; left: 0; right: 0; z-index: 1
 
   /* ---------- Admin ---------- */
   async function checkAdmin() {
-    if (!adminKey) { isAdmin = false; return; }
-    try { isAdmin = (await rpc('tc_is_admin', { p_admin: adminKey })) === true; } catch (e) { /* keep last answer */ }
+    const tok = me && me.token;
+    if (!tok) { isAdmin = false; adminKey = null; render(); return; }
+    try { isAdmin = (await rpc('tc_is_admin', { p_admin: tok })) === true; } catch (e) { /* keep last answer */ }
+    adminKey = isAdmin ? tok : null;
     render();
   }
   function adminSheet() {
@@ -800,21 +806,8 @@ dialog.sheet.shim[open] { position: fixed; top: 0; left: 0; right: 0; z-index: 1
       catch (e) { err = String(e && e.message || "Couldn't save. Check your connection."); }
       busy = ''; sheetRender();
     };
-    openSheet('Admin', () => {
-      if (!isAdmin) {
-        const go = el('button', { type: 'button', class: 'btn block', disabled: !!busy }, busy ? 'Setting up...' : 'Make this phone the admin');
-        go.onclick = async () => {
-          busy = 'claim'; err = ''; sheetRender();
-          const k = newKey();
-          try {
-            const ok = await rpc('tc_claim_admin', { p_token: k });
-            if (ok === true) { adminKey = k; isAdmin = true; store.set(ADMIN_KEY, k); store.set(WATCH_KEY, '1'); busy = ''; render(); toast('This phone is the admin.'); return; }
-            err = 'An admin phone is already set up. Ask Claude to reset the admin if you need to move it.';
-          } catch (e) { err = `Couldn't set it up (${e.message}). Try again.`; }
-          busy = ''; sheetRender();
-        };
-        return { body: [err ? el('p', { class: 'err' }, err) : null, el('p', null, 'This makes this phone the admin. It can fix any score, edit the teams, players and pars, reset a phone, and close scoring. Only one phone can be the admin, so do this on your own phone before you share the link.')], foot: go };
-      }
+    openSheet('Admin tools', () => {
+      if (!isAdmin) return { body: el('p', null, "Admin tools are only on Jack's phone.") };
 
       const open = scoringOpen();
       const toggle = el('button', { type: 'button', class: `btn block${open ? '' : ' ghost'}`, disabled: !!busy }, busy === 'scoring' ? 'Saving...' : open ? 'Close scoring' : 'Reopen scoring');
@@ -858,9 +851,27 @@ dialog.sheet.shim[open] { position: fixed; top: 0; left: 0; right: 0; z-index: 1
       const blank = adminSheet.blank || (adminSheet.blank = { id: null, name: '', p1: '', p2: '', start: 1 });
 
       // Phones that are set up
-      const phones = claimedRows.map(r => ({ ...r, team: teamById(r.team) })).filter(r => r.team);
+      const adminName = (ev && ev.admin_player) || 'Jack';
+      const phones = claimedRows.map(r => ({ ...r, team: teamById(r.team) })).filter(r => r.team && r.player !== adminName);
+      const PHONES_LIST = phones.length ? el('ul', { class: 'phones' }, phones.map(r => {
+        const b = el('button', { type: 'button', class: 'btn small ghost', disabled: !!busy }, 'Unpin');
+        b.onclick = () => { if (confirm(`Unpin ${r.player}'s phone? That phone stops scoring, and anyone can pick ${r.player} again. Scores stay.`)) run('reset', () => rpc('tc_reset_player', { p_team: r.team.id, p_player: r.player, p_admin: adminKey }), `${r.player} unpinned.`); };
+        return el('li', null, face(r.player), el('span', null, r.player, el('small', null, r.team.name)), b);
+      })) : el('p', { class: 'sub' }, 'Nobody else has picked themselves yet.');
+      // Fix any team's score
+      const fixes = el('div', { class: 'fix-list' }, teams.map(t => {
+        const b = el('button', { type: 'button', class: 'btn ghost small' }, faces(t), t.name);
+        b.onclick = () => scoreSheet(t.id);
+        return b;
+      }));
       return { body: el('div', { class: 'adm' },
         err ? el('p', { class: 'err' }, err) : null,
+        el('h3', null, 'Unpin a phone'),
+        el('p', { class: 'sub' }, "Frees that name so the right person can pick it. Use it if someone grabbed the wrong name or switched phones. Their scores stay."),
+        PHONES_LIST,
+        el('h3', null, 'Fix a score'),
+        el('p', { class: 'sub' }, 'Pick a team to change any of its holes.'),
+        fixes,
         el('h3', null, 'Scoring'),
         el('p', { class: 'sub' }, 'Scoring is ', el('b', null, open ? 'open' : 'closed'), '. To fix a score, close this screen, tap the team on the leaderboard, then Fix scores.'),
         toggle,
@@ -873,12 +884,6 @@ dialog.sheet.shim[open] { position: fixed; top: 0; left: 0; right: 0; z-index: 1
         el('p', { class: 'sub', style: 'margin:8px 0 6px' }, 'Par for each hole. Check these against the printed card.'),
         parGrid(1), parGrid(10),
         saveEvent,
-        el('h3', null, 'Phones'),
-        phones.length ? el('ul', { class: 'phones' }, phones.map(r => {
-          const b = el('button', { type: 'button', class: 'linkbtn', disabled: !!busy }, 'Reset');
-          b.onclick = () => { if (confirm(`Reset ${r.player}'s phone? They pick themselves again on their next visit. Scores stay.`)) run('reset', () => rpc('tc_reset_player', { p_team: r.team.id, p_player: r.player, p_admin: adminKey }), `${r.player} reset.`); };
-          return el('li', null, face(r.player), el('span', null, r.player, el('small', null, r.team.name)), b);
-        })) : el('p', { class: 'sub' }, 'Nobody has picked themselves yet.')
       ) };
     }, { onClose: () => { adminSheet.blank = null; } });
   }
@@ -887,7 +892,7 @@ dialog.sheet.shim[open] { position: fixed; top: 0; left: 0; right: 0; z-index: 1
   function handleHash() {
     const h = location.hash;
     if (h.startsWith('#me=')) { restoreFromLink(h.slice(4)); return true; }
-    if (h === '#admin') { history.replaceState(null, '', location.pathname + location.search); checkAdmin().then(adminSheet); return true; }
+    if (h === '#admin') { history.replaceState(null, '', location.pathname + location.search); checkAdmin().then(() => (isAdmin ? adminSheet() : toast("Admin tools are only on Jack's phone."))); return true; }
     return false;
   }
   window.addEventListener('hashchange', handleHash);
