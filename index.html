@@ -5,8 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0A1830">
-<title>Tijeras Creek Scramble: Live Leaderboard</title>
+<title>Live Leaderboard</title>
 <style>
+/* Design notes
+   - Leaderboard: navy TV-broadcast board carried over from gerlachelor.com (the user's existing look).
+   - Scorecard: the one bold moment. A paper course card: cream stock, bright green par band,
+     tee rows in their real colors, dark green hole band. Modeled on a printed club scorecard.
+   - Everything else stays quiet: navy surfaces, one gold accent for the main action. */
 :root {
   color-scheme: dark;
   --canvas: #0A1830;
@@ -16,75 +21,89 @@
   --muted: #A9B6CC;
   --line: #27406B;
   --gold: #F2C230;
-  --blue: #1C6FB0;
   --red: #F2A39A;
   --green: #9BE0B4;
   --display: "Avenir Next Condensed", "Arial Narrow", "Roboto Condensed", "Helvetica Neue", sans-serif;
   --body: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+
+  /* Paper scorecard */
+  --paper: #FBF9F1;
+  --paper-line: #CFC8B4;
+  --paper-ink: #1C1F1A;
+  --paper-muted: #5E5B50;
+  --card-green: #3E9B47;
+  --card-green-dark: #1F7A3A;
+  --mark-under: #B8322A;
+  --mark-over: #1F4E8C;
 }
 *, *::before, *::after { box-sizing: border-box; }
-html { touch-action: manipulation; overflow-x: clip; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+html { touch-action: manipulation; overflow-x: clip; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scrollbar-color: #2E4A78 var(--canvas); }
 body { margin: 0; background: var(--canvas); color: var(--ink); font: 400 16px/1.45 var(--body); font-variant-numeric: tabular-nums; }
+::selection { background: rgba(242, 194, 48, 0.35); color: var(--ink); }
 button { -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .page { max-width: 640px; margin: 0 auto; padding: 0 16px calc(40px + env(safe-area-inset-bottom)); }
 .notice { margin: 16px 0 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); font-size: 15px; }
 .notice[hidden] { display: none; }
 
-/* Broadcast leaderboard */
+/* ---------- Broadcast leaderboard ---------- */
 .tvlb { margin: 0 -16px; background: linear-gradient(180deg, #13305A 0%, #0D2140 100%); color: #fff; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); }
 .tv-head { display: flex; align-items: center; gap: 12px; padding: calc(14px + env(safe-area-inset-top)) 16px 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.18); }
 .tv-mark { flex: none; width: 36px; height: 36px; border-radius: 50%; background: #fff; display: grid; place-items: center; }
 .tv-mark svg { width: 22px; height: 22px; }
 .tv-title { margin: 0; font: 400 25px/1.05 Georgia, "Times New Roman", serif; color: #fff; }
-.tv-sub { margin: 5px 0 0; font: 700 11px/1.3 var(--body); letter-spacing: 0.1em; text-transform: uppercase; color: rgba(255, 255, 255, 0.85); }
-.tv-cols, .tv-row { display: grid; grid-template-columns: 34px minmax(0, 1fr) 46px 40px; align-items: center; }
+.tv-sub { margin: 5px 0 0; font: 600 13px/1.3 var(--body); color: rgba(255, 255, 255, 0.82); }
+.tv-cols, .tv-row { display: grid; grid-template-columns: 32px minmax(0, 1fr) 44px 38px; align-items: center; }
 .tv-cols { padding: 8px 12px 4px 8px; font: 700 10px/1 var(--body); letter-spacing: 0.12em; text-transform: uppercase; color: rgba(255, 255, 255, 0.7); }
 .tv-cols span:first-child { grid-column: 1 / 3; padding-left: 4px; }
 .tv-c { text-align: right; }
 .tv-rows { margin: 0; padding: 2px 0 8px; list-style: none; }
-.tv-row { min-height: 54px; padding: 0 12px 0 8px; border-top: 1px solid rgba(255, 255, 255, 0.07); }
-.tv-row.mine { background: rgba(242, 194, 48, 0.12); box-shadow: inset 3px 0 0 var(--gold); }
+.tv-row { min-height: 58px; padding: 0 12px 0 8px; border-top: 1px solid rgba(255, 255, 255, 0.07); }
+.tv-row.mine { background: rgba(242, 194, 48, 0.12); }
 .tv-pos { align-self: stretch; display: flex; align-items: center; justify-content: flex-end; padding-right: 7px; border-right: 1.5px solid rgba(255, 255, 255, 0.55); font: 700 16px/1 var(--body); }
-.tv-name { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 7px 0 7px 9px; border: 0; background: none; color: #fff; text-align: left; cursor: pointer; }
-.tv-name b { display: block; font: 800 20px/1.05 var(--display); letter-spacing: 0.03em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tv-name { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px 0 8px 10px; border: 0; background: none; color: #fff; text-align: left; cursor: pointer; }
+.tv-name > span:not(.faces) { display: block; min-width: 0; }
+.tv-name b { display: block; font: 800 19px/1.05 var(--display); letter-spacing: 0.03em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tv-name small { display: block; margin-top: 3px; font: 500 12px/1.2 var(--body); color: rgba(255, 255, 255, 0.72); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tv-name > span:not(.tv-faces) { display: block; min-width: 0; }
-.tv-faces { display: flex; flex: none; }
-.tv-head-img { position: relative; flex: none; width: 38px; height: 38px; overflow: hidden; border-radius: 50%; background: radial-gradient(circle at 50% 35%, #2B5C96 0%, #17396A 70%); }
-/* Whole head inside the circle: the cutout is scaled down and dropped a little, and the ring sits on top of it. */
-.tv-head-img img { position: absolute; left: 50%; top: 14%; width: 92%; height: auto; transform: translateX(-50%); display: block; }
-.tv-head-img::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.55); z-index: 1; pointer-events: none; }
-.tv-head-img.ini { display: grid; place-items: center; color: #fff; font: 800 15px/1 var(--display); letter-spacing: 0.04em; text-transform: uppercase; }
-.tv-faces .tv-head-img + .tv-head-img { margin-left: -11px; }
-.teams .tv-faces { grid-row: 1 / 3; grid-column: 1; }
-.bigcard .tv-faces { justify-content: center; margin: 0 0 12px; }
-.bigcard .tv-head-img { width: 64px; height: 64px; }
-.bigcard .tv-head-img.ini { font-size: 24px; }
-.bigcard .tv-faces .tv-head-img + .tv-head-img { margin-left: -16px; }
-.tv-name:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
 .tv-par { text-align: right; font: 700 18px/1 var(--body); }
 .tv-par.under { color: #FF8C7A; }
 .tv-thru { text-align: right; font: 800 16px/1 var(--body); color: var(--gold); }
 .tv-empty { padding: 22px 16px; color: rgba(255, 255, 255, 0.8); font-size: 15px; }
-.tv-tick { display: flex; align-items: center; gap: 10px; padding: 7px 10px; background: #071226; border-top: 1px solid rgba(255, 255, 255, 0.12); font: 700 11px/1.2 var(--body); letter-spacing: 0.08em; text-transform: uppercase; color: rgba(255, 255, 255, 0.85); }
-.tv-tick b { flex: none; padding: 4px 8px; background: var(--blue); color: #fff; }
+.tv-tick { display: flex; align-items: center; gap: 10px; padding: 7px 10px; background: #071226; border-top: 1px solid rgba(255, 255, 255, 0.12); font: 600 12px/1.25 var(--body); color: rgba(255, 255, 255, 0.85); }
+.tv-tick b { flex: none; padding: 4px 8px; background: #1C6FB0; color: #fff; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; font-size: 11px; }
 .tv-tick b.final { background: #fff; color: #0D2140; }
 .tv-tick b.off { background: #5A6B86; }
 
+/* ---------- Faces (circle cutouts, same treatment as gerlachelor's board) ---------- */
+.faces { display: flex; flex: none; gap: 4px; }
+.face { position: relative; flex: none; width: 36px; height: 36px; overflow: hidden; border-radius: 50%; background: radial-gradient(circle at 50% 35%, #2B5C96 0%, #17396A 70%); }
+.face img { position: absolute; left: 50%; top: 14%; width: 92%; height: auto; transform: translateX(-50%); display: block; }
+.face::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.55); z-index: 1; pointer-events: none; }
+.face.ini { display: grid; place-items: center; color: #fff; font: 800 15px/1 var(--display); letter-spacing: 0.04em; text-transform: uppercase; }
+.face.lg { width: 72px; height: 72px; }
+.face.lg.ini { font-size: 26px; }
+.face.xl { width: 120px; height: 120px; }
+.face.xl.ini { font-size: 42px; }
+
+/* ---------- Home actions ---------- */
 .actions { display: grid; gap: 10px; margin: 18px 0 0; }
 .me-line { margin: 0; font-size: 14px; color: var(--muted); text-align: center; }
 .foot { margin: 28px 0 0; font-size: 12px; line-height: 1.5; color: var(--muted); text-align: center; }
 
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 0 18px; border: 0; border-radius: 10px; background: var(--gold); color: #1A1300; font: 700 17px/1 var(--body); cursor: pointer; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 0 18px; border: 0; border-radius: 10px; background: var(--gold); color: #1A1300; font: 700 17px/1 var(--body); cursor: pointer; text-decoration: none; }
+.btn:active { transform: translateY(1px); }
 .btn.ghost { background: var(--surface); color: var(--ink); border: 1px solid var(--line); }
+.btn.small { min-height: 40px; padding: 0 14px; font-size: 15px; }
 .btn.block { width: 100%; }
 .btn:disabled { opacity: 0.5; cursor: default; }
-.linkbtn { padding: 10px 4px; border: 0; background: none; color: var(--ink); font: 600 15px/1 var(--body); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.linkbtn { min-height: 40px; padding: 8px 4px; border: 0; background: none; color: var(--ink); font: 600 15px/1 var(--body); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.linkbtn.danger { color: var(--red); }
 .err { margin: 0 0 12px; color: var(--red); font-size: 14px; }
 .sub { margin: 0 0 14px; font-size: 14px; color: var(--muted); }
 .center { text-align: center; }
 
-/* Full-screen sheets */
+/* ---------- Full-screen sheets ---------- */
 .sheet { width: 100vw; max-width: 640px; height: 100dvh; max-height: 100dvh; margin: 0 auto; padding: 0; border: 0; background: var(--canvas); color: var(--ink); overflow: auto; overscroll-behavior: contain; }
 .sheet::backdrop { background: rgba(3, 8, 18, 0.85); }
 .sh-in { display: flex; flex-direction: column; min-height: 100%; }
@@ -95,31 +114,32 @@ button { -webkit-tap-highlight-color: transparent; }
 .sh-body { flex: 1; padding: 14px 16px 20px; }
 .sh-foot { position: sticky; bottom: 0; padding: 10px 16px calc(12px + env(safe-area-inset-bottom)); background: var(--canvas); border-top: 1px solid var(--line); }
 
-/* Team picker */
-.teams { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.teams button { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; width: 100%; min-height: 58px; padding: 9px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); text-align: left; cursor: pointer; }
-.teams button b { font: 800 19px/1.1 var(--display); letter-spacing: 0.03em; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.teams button b { grid-column: 2; }
-.teams button > span:not(.tv-faces) { grid-column: 2; font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.teams button em { grid-row: 1 / 3; grid-column: 3; font: 700 12px/1 var(--body); font-style: normal; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
-.teams button:disabled { opacity: 0.42; cursor: default; }
-.bigcard { margin: 8px 0 18px; padding: 22px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); text-align: center; }
-.bigcard b { display: block; font: 800 30px/1.05 var(--display); letter-spacing: 0.03em; text-transform: uppercase; }
-.bigcard > span:not(.tv-faces) { display: block; margin-top: 6px; color: var(--muted); }
+/* ---------- Who are you ---------- */
+.who-team { margin: 0 0 18px; }
+.who-team h3 { margin: 0 0 8px; font: 800 16px/1 var(--display); letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
+.who-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.who-row button { display: grid; justify-items: center; gap: 8px; padding: 14px 6px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); font: 700 16px/1.1 var(--body); cursor: pointer; }
+.who-row button:disabled { opacity: 0.42; cursor: default; }
+.who-row button:disabled .face img { filter: grayscale(1); }
+.who-row small { font-size: 12px; font-weight: 600; color: var(--muted); }
+.confirm { display: grid; justify-items: center; gap: 12px; margin: 10px 0 18px; text-align: center; }
+.confirm p { margin: 0; font-size: 17px; line-height: 1.45; }
+.confirm b { font-weight: 800; }
 
-/* Keep score */
+/* ---------- Keep score ---------- */
 .holebar { display: grid; grid-template-columns: 56px 1fr 56px; align-items: center; gap: 8px; margin: 4px 0 6px; }
 .holebar > button { height: 56px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); font: 400 26px/1 var(--body); cursor: pointer; }
 .hn { text-align: center; }
 .hn b { display: block; font: 800 50px/1 var(--display); letter-spacing: 0.02em; text-transform: uppercase; }
 .hn span { font-size: 16px; color: var(--muted); }
-.badge { display: inline-block; margin: 0 0 0 8px; padding: 3px 9px; border-radius: 999px; background: var(--blue); color: #fff; font: 700 12px/1.3 var(--body); letter-spacing: 0.06em; text-transform: uppercase; vertical-align: 2px; }
-.badge.alt { background: #7A4FB5; }
+.hn .info { display: block; margin-top: 3px; font-size: 14px; color: var(--muted); }
+.badge { display: inline-block; margin: 0 0 0 8px; padding: 3px 9px; border-radius: 4px; background: var(--card-green-dark); color: #fff; font: 700 12px/1.3 var(--body); letter-spacing: 0.04em; text-transform: uppercase; vertical-align: 2px; }
+.badge.alt { background: #8A5A12; }
 .stepper { display: grid; grid-template-columns: 1fr 1.1fr 1fr; align-items: stretch; margin: 16px 0 6px; }
 .stepper button { height: 84px; border: 1px solid var(--line); background: var(--raised); color: var(--ink); font: 300 44px/1 var(--body); cursor: pointer; }
-.stepper button:first-child { border-radius: 16px 0 0 16px; }
-.stepper button:last-child { border-radius: 0 16px 16px 0; }
-.stepper button:active { background: var(--blue); }
+.stepper button:first-child { border-radius: 14px 0 0 14px; }
+.stepper button:last-child { border-radius: 0 14px 14px 0; }
+.stepper button:active { background: #1C6FB0; }
 .stepper button:disabled { opacity: 0.4; }
 .stepper output { display: grid; place-items: center; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--surface); font: 800 56px/1 var(--display); }
 .stepper output.empty-v { color: var(--muted); font-size: 34px; }
@@ -135,38 +155,77 @@ button { -webkit-tap-highlight-color: transparent; }
 .holes button.wait { border-color: var(--gold); }
 .holes button[aria-current="true"] { background: var(--ink); border-color: var(--ink); color: #13294A; }
 .holes button[aria-current="true"] i { color: #0A1830; }
-.hn .info { display: block; margin-top: 3px; font-size: 14px; color: var(--muted); }
-.tees { display: flex; align-items: center; gap: 6px; margin: 12px 0 0; flex-wrap: wrap; }
-.tees > span { font-size: 13px; color: var(--muted); margin-right: 2px; }
-.tees button { min-height: 34px; padding: 0 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font: 700 12px/1 var(--body); letter-spacing: 0.04em; text-transform: uppercase; cursor: pointer; }
-.tees button[aria-pressed="true"] { background: var(--ink); color: #13294A; border-color: var(--ink); }
-.sc tr.info td { color: var(--muted); font-weight: 500; font-size: 12px; }
 .tot { display: flex; justify-content: space-between; margin: 6px 2px 0; font-size: 14px; color: var(--muted); }
 .tot b { color: var(--ink); }
+.tees { display: flex; align-items: center; gap: 6px; margin: 14px 0 0; flex-wrap: wrap; }
+.tees > span { font-size: 13px; color: var(--muted); margin-right: 2px; }
+.tees button { min-height: 36px; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); font: 700 12px/1 var(--body); letter-spacing: 0.04em; text-transform: uppercase; cursor: pointer; }
+.tees button[aria-pressed="true"] { background: var(--ink); color: #13294A; border-color: var(--ink); }
 
-/* Scorecard */
-.sc-h { display: flex; align-items: baseline; justify-content: space-between; margin: 18px 2px 6px; font: 800 17px/1 var(--display); letter-spacing: 0.05em; text-transform: uppercase; }
-.sc-h:first-child { margin-top: 2px; }
-.sc { width: 100%; table-layout: fixed; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; font-size: 14px; }
-.sc th, .sc td { padding: 8px 0; text-align: center; border-left: 1px solid var(--line); font-weight: 600; }
-.sc th:first-child, .sc td:first-child { width: 46px; border-left: 0; padding-left: 8px; text-align: left; font: 700 11px/1 var(--body); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
-.sc tr + tr th, .sc tr + tr td { border-top: 1px solid var(--line); }
-.sc .sum { width: 36px; background: var(--raised); font-weight: 800; }
-.sc tr.par td { color: var(--muted); }
-.sc tr.score td { font-weight: 800; font-size: 15px; }
-.sc td.under { color: #FF8C7A; }
-.sc td.over { color: #9FC4F5; }
-.sc-total { display: flex; justify-content: space-between; align-items: baseline; margin: 16px 2px 0; font-size: 15px; color: var(--muted); }
-.sc-total b { font: 800 26px/1 var(--display); color: var(--ink); }
+/* ---------- Paper scorecard (modeled on a printed course card) ---------- */
+.paper { margin: 0 -10px 16px; padding: 6px; border-radius: 3px; background: var(--paper); color: var(--paper-ink); box-shadow: 0 10px 28px -12px rgba(0, 0, 0, 0.6); }
+.paper-h { display: flex; align-items: baseline; justify-content: space-between; padding: 4px 4px 6px; }
+.paper-h b { font: 800 15px/1 var(--display); letter-spacing: 0.05em; text-transform: uppercase; }
+.paper-h span { font: 700 11px/1 var(--body); letter-spacing: 0.04em; text-transform: uppercase; color: var(--card-green-dark); }
+.pc { width: 100%; table-layout: fixed; border-collapse: collapse; font: 600 11px/1 var(--body); font-variant-numeric: tabular-nums; }
+.pc col.lbl { width: 60px; }
+.pc col.sum { width: 34px; }
+.pc th, .pc td { height: 23px; padding: 0; text-align: center; border: 1px solid var(--paper-line); font-weight: 600; }
+.pc .lbl { padding-left: 5px; text-align: left; font-weight: 800; font-size: 10px; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; overflow: hidden; }
+.pc .sum { font-weight: 800; }
+.pc tr.par > * { background: var(--card-green); color: #fff; font-weight: 800; font-size: 12px; }
+.pc tr.hole > * { background: var(--card-green-dark); color: #fff; font-weight: 800; font-size: 12px; }
+.pc tr.t-black > * { background: #232323; color: #fff; }
+.pc tr.t-blue > * { background: #8EC3EA; color: #0F2A44; }
+.pc tr.t-white > * { background: #fff; color: var(--paper-ink); }
+.pc tr.t-green > * { background: #A9D59A; color: #16351A; }
+.pc tr.t-red > * { background: #D8412F; color: #fff; }
+.pc tr.hcp > * { color: var(--paper-muted); }
+.pc tr.hcp .lbl { color: var(--paper-ink); }
+.pc tr.team td { height: 36px; font-size: 14px; font-weight: 700; background: var(--paper); }
+.pc tr.team.me td { background: #FFF3C7; }
+.pc tr.team .lbl { font-size: 10px; line-height: 1.15; letter-spacing: 0; text-transform: none; white-space: normal; }
+.pc tr.team .lbl em { display: block; font-style: normal; color: var(--paper-muted); font-weight: 600; }
+.mk { display: inline-grid; place-items: center; width: 24px; height: 24px; }
+.mk.u1 { border: 1.5px solid var(--mark-under); border-radius: 50%; color: var(--mark-under); }
+.mk.u2 { border: 1.5px solid var(--mark-under); border-radius: 50%; color: var(--mark-under); box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px var(--mark-under); width: 20px; height: 20px; }
+.mk.o1 { border: 1.5px solid var(--mark-over); border-radius: 2px; color: var(--mark-over); width: 22px; height: 22px; }
+.mk.o2 { border: 1.5px solid var(--mark-over); border-radius: 2px; color: var(--mark-over); box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px var(--mark-over); width: 18px; height: 18px; }
+.totals { width: 100%; border-collapse: collapse; font: 600 13px/1.2 var(--body); font-variant-numeric: tabular-nums; }
+.totals th, .totals td { padding: 7px 4px; border: 1px solid var(--paper-line); text-align: center; }
+.totals thead th { background: var(--card-green-dark); color: #fff; font-size: 11px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; }
+.totals tbody th { text-align: left; padding-left: 6px; font-weight: 700; }
+.totals tr.me > * { background: #FFF3C7; }
+.totals td.under { color: var(--mark-under); font-weight: 800; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 8px 4px 2px; font: 600 11px/1.2 var(--body); color: var(--paper-muted); }
+.legend span { display: inline-flex; align-items: center; gap: 5px; }
+.legend .mk { width: 16px; height: 16px; font-size: 0; }
+.legend .mk.u2, .legend .mk.o2 { width: 12px; height: 12px; }
 
-.resets { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--line); }
-.resets h3 { margin: 0 0 8px; font: 800 18px/1 var(--display); letter-spacing: 0.04em; text-transform: uppercase; }
-.resets ul { margin: 0; padding: 0; list-style: none; }
-.resets li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+/* ---------- Admin ---------- */
+.adm h3 { margin: 24px 0 10px; font: 800 18px/1 var(--display); letter-spacing: 0.04em; text-transform: uppercase; }
+.adm h3:first-child { margin-top: 4px; }
+.fld { display: block; margin: 0 0 10px; }
+.fld > span { display: block; margin: 0 0 5px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.inp { width: 100%; min-height: 46px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font: 400 17px/1.2 var(--body); }
+.inp:focus { outline: 2px solid var(--gold); outline-offset: 1px; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.row3 { display: grid; grid-template-columns: 1fr 1fr 84px; gap: 8px; }
+.team-ed { padding: 12px; margin: 0 0 10px; border: 1px solid var(--line); border-radius: 10px; background: #0F2240; }
+.team-ed .acts { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 4px; }
+.par-grid { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 4px; margin: 0 0 8px; }
+.par-grid label { display: grid; gap: 3px; text-align: center; font-size: 11px; font-weight: 700; color: var(--muted); }
+.par-grid select { width: 100%; min-height: 40px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); font: 700 16px/1 var(--body); text-align: center; text-align-last: center; }
+.phones { margin: 0; padding: 0; list-style: none; }
+.phones li { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.phones li span { flex: 1; min-width: 0; }
+.phones small { display: block; color: var(--muted); font-size: 12px; }
 
 .toast { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 2147483647; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100vw - 24px); padding: 12px 14px; border-radius: 10px; background: var(--ink); color: #13294A; font: 600 15px/1.3 var(--body); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4); }
 .toast[hidden] { display: none; }
 .toast button { flex: none; min-height: 36px; padding: 0 12px; border: 0; border-radius: 7px; background: #13294A; color: var(--ink); font: 700 14px/1 var(--body); cursor: pointer; }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
 </head>
 <body>
@@ -188,26 +247,23 @@ button { -webkit-tap-highlight-color: transparent; }
   const SUPA_URL = 'https://hzzazclrpmyeastrleav.supabase.co';
   const SUPA_KEY = 'sb_publishable_Yhx72kkGngP0LbCKqDXyRw_n8pDwUFE';   // publishable key: safe to ship in the page
   const REST = SUPA_URL + '/rest/v1/';
-  const CLAIM_KEY = 'tc-claim', ADMIN_KEY = 'tc-admin', PENDING_KEY = 'tc-pending';
+  const ME_KEY = 'tc-me', ADMIN_KEY = 'tc-admin', PENDING_KEY = 'tc-pending', WATCH_KEY = 'tc-watching', TEE_KEY = 'tc-tee';
   const DEFAULT_PARS = [5, 4, 4, 4, 3, 4, 3, 5, 4, 4, 5, 4, 5, 3, 4, 3, 4, 4];
   // Hole-by-hole course data for Tijeras Creek, from OpenGolfAPI (OpenStreetMap contributors, ODbL).
-  // Yardage per tee, and the hole handicap (1 = hardest). Check against the printed card.
   const YARDS = {
-    Black:  [525, 380, 477, 435, 185, 410, 225, 585, 414, 374, 545, 342, 534, 195, 343, 172, 404, 458],
-    Blue:   [507, 346, 445, 402, 162, 393, 200, 550, 409, 342, 516, 337, 519, 165, 338, 167, 373, 409],
-    White:  [491, 326, 418, 369, 151, 366, 174, 524, 388, 327, 493, 328, 505, 142, 321, 149, 354, 380],
-    Green:  [466, 311, 391, 341, 131, 340, 157, 504, 364, 306, 468, 310, 480, 129, 305, 130, 311, 353],
-    Red:    [414, 280, 336, 308, 110, 312, 118, 442, 330, 275, 399, 281, 426, 111, 275, 119, 311, 283]
+    Black: [525, 380, 477, 435, 185, 410, 225, 585, 414, 374, 545, 342, 534, 195, 343, 172, 404, 458],
+    Blue:  [507, 346, 445, 402, 162, 393, 200, 550, 409, 342, 516, 337, 519, 165, 338, 167, 373, 409],
+    White: [491, 326, 418, 369, 151, 366, 174, 524, 388, 327, 493, 328, 505, 142, 321, 149, 354, 380],
+    Green: [466, 311, 391, 341, 131, 340, 157, 504, 364, 306, 468, 310, 480, 129, 305, 130, 311, 353],
+    Red:   [414, 280, 336, 308, 110, 312, 118, 442, 330, 275, 399, 281, 426, 111, 275, 119, 311, 283]
   };
   const HOLE_HCP = [15, 17, 1, 7, 13, 11, 5, 9, 3, 14, 8, 4, 16, 12, 18, 10, 2, 6];
-  const TEE_KEY = 'tc-tee';
-  let tee = store_get(TEE_KEY);
-  if (!YARDS[tee]) tee = 'Blue';
+  // Headshots are copied into this site; anyone without one gets an initials circle.
+  const HEADSHOTS = { jack: 'jack.webp', chad: 'chad.webp', kyle: 'kyle-2.webp', cooper: 'cooper-2.webp', dane: 'dane.webp', bones: 'bones-2.webp' };
   const MIN_STROKES = 1, MAX_STROKES = 15;
   const SAVE_DELAY_MS = 500, POLL_MS = 15000;
 
-  function store_get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
-  /* ---------- Small helpers (same shape as gerlachelor) ---------- */
+  /* ---------- Small helpers ---------- */
   const $ = id => document.getElementById(id);
   function el(tag, attrs, ...kids) {
     const node = document.createElement(tag);
@@ -237,7 +293,6 @@ button { -webkit-tap-highlight-color: transparent; }
     return t ? JSON.parse(t) : null;
   }
   const rpc = (fn, body) => api('rpc/' + fn, { method: 'POST', body: body || {} });
-  // Supabase hands back at most 1000 rows a request; page through bigger tables.
   async function apiAll(path) {
     const out = [];
     for (let off = 0; off < 20000; off += 1000) {
@@ -264,6 +319,8 @@ button { -webkit-tap-highlight-color: transparent; }
   function openSheet(title, render, { onClose } = {}) {
     sheetRender = () => {
       const keepScroll = sheet.scrollTop;
+      const active = document.activeElement;
+      const keepFocus = active && active.dataset && active.dataset.keep ? active.dataset.keep : null;
       const parts = render();
       sheetLocked = !!parts.locked;
       put($('sheetin'),
@@ -271,6 +328,7 @@ button { -webkit-tap-highlight-color: transparent; }
         el('div', { class: 'sh-body' }, parts.body),
         parts.foot ? el('div', { class: 'sh-foot' }, parts.foot) : null);
       sheet.scrollTop = keepScroll;
+      if (keepFocus) { const again = sheet.querySelector(`[data-keep="${keepFocus}"]`); if (again) again.focus(); }
     };
     sheet.onclose = () => { sheetRender = null; sheetLocked = false; if (onClose) onClose(); };
     sheetRender();
@@ -280,6 +338,8 @@ button { -webkit-tap-highlight-color: transparent; }
   const closeSheet = force => { if (sheet.open && (!sheetLocked || force === true)) sheet.close(); };
   sheet.addEventListener('cancel', e => { if (sheetLocked) e.preventDefault(); });
   sheet.addEventListener('click', e => { if (e.target === sheet || (e.target.closest && e.target.closest('[data-close]'))) closeSheet(); });
+  // Admin forms re-render on live updates; don't wipe what someone is typing.
+  const typing = () => { const a = document.activeElement; return !!(a && sheet.contains(a) && (a.tagName === 'INPUT' || a.tagName === 'SELECT')); };
 
   /* ---------- State ---------- */
   let ev = null, teams = [], loaded = false, loadError = '';
@@ -287,36 +347,38 @@ button { -webkit-tap-highlight-color: transparent; }
   const pending = new Map();    // "team|hole" -> strokes (or null) waiting to save
   const failed = new Set();
   const saveTimers = new Map();
-  let claimed = new Set(), claimsLoaded = false;
-  let claim = null;             // { team, token }
+  let claimed = new Set(), claimedRows = [], claimsLoaded = false;
+  let me = null;                // { team, player, token }
   let adminKey = store.get(ADMIN_KEY), isAdmin = false;
   let liveOK = false;
+  let tee = store.get(TEE_KEY); if (!YARDS[tee]) tee = 'Blue';
 
-  try { claim = JSON.parse(store.get(CLAIM_KEY) || 'null'); } catch (e) { claim = null; }
-  if (claim && !(Number.isInteger(claim.team) && /^[0-9a-f]{64}$/.test(claim.token || ''))) claim = null;
+  try { me = JSON.parse(store.get(ME_KEY) || 'null'); } catch (e) { me = null; }
+  if (me && !(Number.isInteger(me.team) && typeof me.player === 'string' && /^[0-9a-f]{64}$/.test(me.token || ''))) me = null;
   try { for (const [k, v] of JSON.parse(store.get(PENDING_KEY) || '[]')) pending.set(k, v); } catch (e) { /* none */ }
   const savePending = () => store.set(PENDING_KEY, JSON.stringify([...pending]));
 
   const key = (teamId, hole) => `${teamId}|${hole}`;
+  const ckey = (teamId, player) => `${teamId}|${player}`;
   const pars = () => (ev && Array.isArray(ev.pars) && ev.pars.length === 18 ? ev.pars : DEFAULT_PARS);
   const isAlt = hole => !!(ev && Array.isArray(ev.format) ? ev.format[hole - 1] === 'alt' : hole >= 10);
   const scoringOpen = () => !ev || ev.scoring_open !== false;
   const teamById = id => teams.find(t => t.id === id) || null;
-  const myTeam = () => (claim ? teamById(claim.team) : null);
-  // Headshots are copied into this folder; anyone without one gets an initials circle.
-  const HEADSHOTS = { jack: 'jack.webp', chad: 'chad.webp', kyle: 'kyle-2.webp', cooper: 'cooper-2.webp', dane: 'dane.webp', bones: 'bones-2.webp' };
-  function face(name) {
+  const playersOf = t => (Array.isArray(t.players) ? t.players : []);
+  const myTeam = () => { if (!me) return null; const t = teamById(me.team); return t && playersOf(t).includes(me.player) ? t : null; };
+  const strokesAt = (teamId, hole) => { const k = key(teamId, hole); return pending.has(k) ? pending.get(k) : (scores.has(k) ? scores.get(k) : null); };
+  const canEdit = t => !!t && (isAdmin || (scoringOpen() && !!me && me.team === t.id));
+  const auth = () => ({ p_token: (me && me.token) || '', p_admin: isAdmin ? adminKey : null });
+  const fmtPar = v => (v == null ? '-' : v === 0 ? 'E' : v > 0 ? `+${v}` : String(v));
+
+  function face(name, size) {
     const n = String(name || '').trim();
     const file = HEADSHOTS[n.split(/\s+/)[0].toLowerCase()];
-    if (file) return el('span', { class: 'tv-head-img' }, el('img', { src: `headshots/${file}`, alt: '', loading: 'lazy', decoding: 'async' }));
-    return el('span', { class: 'tv-head-img ini' }, n.split(/\s+/).map(w => w[0] || '').join('').slice(0, 2));
+    const cls = `face${size ? ' ' + size : ''}`;
+    if (file) return el('span', { class: cls }, el('img', { src: `headshots/${file}`, alt: '', decoding: 'async' }));
+    return el('span', { class: `${cls} ini` }, n.split(/\s+/).map(w => w[0] || '').join('').slice(0, 2));
   }
-  const faces = t => el('span', { class: 'tv-faces', 'aria-hidden': 'true' }, (Array.isArray(t.players) ? t.players : []).slice(0, 4).map(face));
-  const playersOf = t => (Array.isArray(t.players) ? t.players.join(' / ') : '');
-  const strokesAt = (teamId, hole) => { const k = key(teamId, hole); return pending.has(k) ? pending.get(k) : (scores.has(k) ? scores.get(k) : null); };
-  const canEdit = t => !!t && (isAdmin || (scoringOpen() && claim && claim.team === t.id));
-  const auth = () => ({ p_token: (claim && claim.token) || '', p_admin: isAdmin ? adminKey : null });
-  const fmtPar = v => (v == null ? '-' : v === 0 ? 'E' : v > 0 ? `+${v}` : String(v));
+  const faces = t => el('span', { class: 'faces', 'aria-hidden': 'true' }, playersOf(t).slice(0, 4).map(p => face(p)));
 
   /* ---------- Scoring (gross, one team score per hole) ---------- */
   function teamLine(t) {
@@ -330,7 +392,6 @@ button { -webkit-tap-highlight-color: transparent; }
     }
     return { team: t, thru, toPar: thru ? toPar : null, strokes: out + inn, out: outN ? out : null, in: inN ? inn : null };
   }
-  // Positions with ties: same score to par shares a place (T2).
   function ranked(list) {
     const v = x => x.toPar;
     const sorted = [...list].sort((a, b) => (v(a) == null) - (v(b) == null) || (v(a) ?? 0) - (v(b) ?? 0) || b.thru - a.thru || a.team.id - b.team.id);
@@ -341,15 +402,19 @@ button { -webkit-tap-highlight-color: transparent; }
       return { x, pos: `${tie ? 'T' : ''}${better + 1}` };
     });
   }
-  // Holes in the order this team plays them (shotgun starts begin somewhere other than 1).
   const holeOrder = t => Array.from({ length: 18 }, (_, i) => ((((t && t.start_hole) || 1) - 1 + i) % 18) + 1);
   const firstOpen = t => holeOrder(t).find(h => strokesAt(t.id, h) == null) || holeOrder(t)[17];
 
   /* ---------- Loading ---------- */
   async function loadClaims() {
-    try { const rows = await rpc('tc_claimed_teams'); claimed = new Set((rows || []).map(r => (typeof r === 'object' && r ? r.tc_claimed_teams ?? r.team_id : r)).map(Number)); claimsLoaded = true; } catch (e) { /* keep last */ }
-    // Admin reset this team: forget the key so the scorer can claim again.
-    if (claimsLoaded && claim && !claimed.has(claim.team)) { claim = null; store.del(CLAIM_KEY); }
+    try {
+      const rows = await rpc('tc_claimed_players');
+      claimedRows = (rows || []).map(r => ({ team: Number(r.team_id), player: r.player }));
+      claimed = new Set(claimedRows.map(r => ckey(r.team, r.player)));
+      claimsLoaded = true;
+    } catch (e) { /* keep last */ }
+    // Admin reset this player, or the team changed: forget the key so they can pick again.
+    if (claimsLoaded && me && !claimed.has(ckey(me.team, me.player))) { me = null; store.del(ME_KEY); }
   }
   async function loadAll() {
     try {
@@ -362,15 +427,14 @@ button { -webkit-tap-highlight-color: transparent; }
       teams = teamRows;
       scores.clear();
       for (const s of scoreRows) scores.set(key(s.team_id, s.hole), s.strokes);
-      // A queued score the database already has is done.
       for (const [k, v] of pending) if (!failed.has(k) && !saveTimers.has(k) && scores.get(k) === v) pending.delete(k);
       loaded = true; loadError = '';
     } catch (e) {
-      loadError = loaded ? '' : (e.status === 404 ? 'The scoreboard is not set up yet. Check back soon.' : "Couldn't load scores. Check your connection.");
-      if (!loaded) { render(); return false; }
+      if (!loaded) { loadError = e.status === 404 ? 'The scoreboard is not set up yet. Check back soon.' : "Couldn't load scores. Check your connection."; render(); }
       return false;
     }
     await loadClaims();
+    document.title = `${(ev && ev.name) || 'Leaderboard'}: Live Leaderboard`;
     render();
     return true;
   }
@@ -394,10 +458,10 @@ button { -webkit-tap-highlight-color: transparent; }
       await rpc('tc_set_score', { p_team: teamId, p_hole: hole, p_strokes: sent, ...auth() });
       if (sent == null) scores.delete(k); else scores.set(k, sent);
       failed.delete(k);
-      if (pending.get(k) === sent) pending.delete(k);   // unchanged while saving
+      if (pending.get(k) === sent) pending.delete(k);
     } catch (e) {
       const m = String(e && e.message || '');
-      if (/not your team/i.test(m)) { pending.delete(k); failed.delete(k); toast("This phone isn't the scorer for that team. Ask the organizer to reset it."); }
+      if (/not your team/i.test(m)) { pending.delete(k); failed.delete(k); toast("This phone can't score for that team. Ask Jack to reset it."); }
       else if (/scoring closed/i.test(m)) { pending.delete(k); failed.delete(k); toast('Scoring is closed. That score was not saved.'); reloadSoon(); }
       else { failed.add(k); toast("Couldn't save. It will retry when you have signal.", { label: 'Retry', run: retryAll }); }
     }
@@ -406,11 +470,11 @@ button { -webkit-tap-highlight-color: transparent; }
   function retryAll() { for (const k of [...pending.keys()]) if (!saveTimers.has(k)) flush(k); }
   window.addEventListener('online', retryAll);
 
-  /* ---------- Render: leaderboard ---------- */
+  /* ---------- Home: leaderboard ---------- */
   function fmtDate(iso) {
     const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || '');
     if (!m) return '';
-    return new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+    return new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
   }
   const flagIcon = () => { const s = el('span', { class: 'tv-mark', 'aria-hidden': 'true' }); s.innerHTML = '<svg viewBox="0 0 24 24"><rect x="7" y="3" width="1.8" height="18" fill="#0D2140"/><path d="M8.8 4l10 3.6-10 3.6z" fill="#C8102E"/><ellipse cx="8" cy="21" rx="5.5" ry="1.4" fill="#2E7D4F"/></svg>'; return s; };
 
@@ -422,41 +486,44 @@ button { -webkit-tap-highlight-color: transparent; }
     const rows = ranked(teams.map(teamLine));
     const anyScore = rows.some(r => r.x.thru);
     const final = !scoringOpen();
-    const sub = [ev && ev.course, fmtDate(ev && ev.play_date)].filter(Boolean).join(' \u00b7 ');
+    const sub = [ev && ev.course, fmtDate(ev && ev.play_date)].filter(Boolean).join(', ');
+    const mine = myTeam();
     const board = el('div', { class: 'tvlb' },
       el('div', { class: 'tv-head' }, flagIcon(), el('div', null, el('h1', { class: 'tv-title' }, (ev && ev.name) || 'Leaderboard'), sub ? el('p', { class: 'tv-sub' }, sub) : null)),
       el('div', { class: 'tv-cols' }, el('span', null, 'Team'), el('span', { class: 'tv-c' }, 'Par'), el('span', { class: 'tv-c' }, 'Thru')),
       teams.length ? el('ol', { class: 'tv-rows' }, rows.map(({ x, pos }) => {
         const t = x.team;
-        const name = el('button', { type: 'button', class: 'tv-name', 'aria-label': `${t.name}, open scorecard` }, faces(t), el('span', null, el('b', null, t.name), el('small', null, playersOf(t))));
-        name.onclick = () => cardSheet(t.id);
-        return el('li', { class: `tv-row${claim && claim.team === t.id ? ' mine' : ''}` },
+        const name = el('button', { type: 'button', class: 'tv-name', 'aria-label': `${t.name}, open scorecard` }, faces(t), el('span', null, el('b', null, t.name), el('small', null, playersOf(t).join(' and '))));
+        name.onclick = () => teamCardSheet(t.id);
+        return el('li', { class: `tv-row${mine && mine.id === t.id ? ' mine' : ''}` },
           el('span', { class: 'tv-pos' }, pos),
           name,
           el('span', { class: `tv-par${x.toPar != null && x.toPar < 0 ? ' under' : ''}` }, fmtPar(x.toPar)),
           el('span', { class: 'tv-thru' }, x.thru === 18 ? 'F' : x.thru ? String(x.thru) : '-'));
-      })) : el('p', { class: 'tv-empty' }, 'Teams will show up here once the field is entered.'),
+      })) : el('p', { class: 'tv-empty' }, 'No teams yet. The admin adds them from the Admin screen.'),
       el('div', { class: 'tv-tick' },
         el('b', { class: final ? 'final' : (liveOK ? '' : 'off') }, final ? 'Final' : (liveOK ? 'Live' : 'Updating')),
-        el('span', null, final ? 'Scoring is closed' : (anyScore ? 'Front 9 scramble \u00b7 Back 9 alt shot \u00b7 Gross' : 'Front 9 scramble \u00b7 Back 9 alt shot \u00b7 Waiting for the first score'))));
+        el('span', null, final ? 'Scoring is closed.' : anyScore ? 'Front 9 scramble, back 9 alternate shot. Gross.' : 'Front 9 scramble, back 9 alternate shot. Waiting for the first score.')));
 
-    const mine = myTeam();
-    const waiting = [...pending.keys()].length;
     const actions = el('div', { class: 'actions' });
     if (mine) {
-      const b = el('button', { type: 'button', class: 'btn block' }, final && !isAdmin ? `${mine.name}: see scorecard` : `Keep score: ${mine.name}`);
-      b.onclick = () => (canEdit(mine) ? scoreSheet(mine.id) : cardSheet(mine.id));
-      const who = el('button', { type: 'button', class: 'linkbtn' }, 'My link');
-      who.onclick = () => linkSheet(false);
-      actions.append(b, el('p', { class: 'me-line' }, `This phone keeps score for ${mine.name}. `, who));
+      const b = el('button', { type: 'button', class: 'btn block' }, final && !isAdmin ? 'See our scorecard' : `Keep score: ${mine.name}`);
+      b.onclick = () => (canEdit(mine) ? scoreSheet(mine.id) : teamCardSheet(mine.id));
+      const link = el('button', { type: 'button', class: 'linkbtn' }, 'My link');
+      link.onclick = () => linkSheet(false);
+      actions.append(b, el('p', { class: 'me-line' }, `You're ${me.player}. `, link));
     } else if (!final && teams.length) {
-      const b = el('button', { type: 'button', class: 'btn block' }, 'Keep score for my team');
-      b.onclick = () => pickTeam();
-      actions.append(b, el('p', { class: 'me-line' }, 'One scorer per team. Everyone else can just watch here.'));
+      const b = el('button', { type: 'button', class: 'btn block' }, 'Who are you? Tap to keep score');
+      b.onclick = () => pickMe();
+      actions.append(b);
     }
+    const card = el('button', { type: 'button', class: 'btn ghost block' }, 'Full scorecard');
+    card.onclick = () => fullCardSheet();
+    actions.append(card);
+    const waiting = pending.size;
     if (waiting) {
       const r = el('button', { type: 'button', class: 'linkbtn' }, 'Retry now'); r.onclick = retryAll;
-      actions.append(el('p', { class: 'me-line', style: 'color:var(--gold)' }, `${waiting} ${waiting === 1 ? 'score' : 'scores'} waiting to save. `, r));
+      actions.append(el('p', { class: 'me-line', style: 'color:var(--gold)' }, `${waiting} ${waiting === 1 ? 'score is' : 'scores are'} waiting to save. `, r));
     }
     if (isAdmin) {
       const a = el('button', { type: 'button', class: 'btn ghost block' }, 'Admin');
@@ -465,47 +532,88 @@ button { -webkit-tap-highlight-color: transparent; }
     }
     put(home, board, actions);
   }
-  function render() { renderHome(); if (sheetRender) sheetRender(); }
+  function render() { renderHome(); if (sheetRender && !typing()) sheetRender(); }
 
-  /* ---------- Scorecard (read only) ---------- */
-  function nineTable(t, from) {
+  /* ---------- Paper scorecard ---------- */
+  function mark(s, par) {
+    if (s == null) return '';
+    const d = s - par;
+    const cls = d <= -2 ? 'u2' : d === -1 ? 'u1' : d === 1 ? 'o1' : d >= 2 ? 'o2' : '';
+    return cls ? el('span', { class: `mk ${cls}` }, String(s)) : String(s);
+  }
+  function nine(from, teamList) {
     const p = pars();
     const holes = Array.from({ length: 9 }, (_, i) => from + i);
-    const vals = holes.map(h => strokesAt(t.id, h));
-    const done = vals.filter(v => v != null);
+    const sumOf = arr => arr.reduce((a, b) => a + b, 0);
     const label = from === 1 ? 'Out' : 'In';
-    return el('table', { class: 'sc' },
-      el('tr', null, el('th', null, 'Hole'), holes.map(h => el('th', null, String(h))), el('th', { class: 'sum' }, label)),
-      el('tr', { class: 'info' }, el('td', null, 'Yds'), holes.map(h => el('td', null, String(YARDS[tee][h - 1]))), el('td', { class: 'sum' }, String(holes.reduce((a, h) => a + YARDS[tee][h - 1], 0)))),
-      el('tr', { class: 'info' }, el('td', null, 'Hcp'), holes.map(h => el('td', null, String(HOLE_HCP[h - 1]))), el('td', { class: 'sum' }, '')),
-      el('tr', { class: 'par' }, el('td', null, 'Par'), holes.map(h => el('td', null, String(p[h - 1]))), el('td', { class: 'sum' }, String(holes.reduce((a, h) => a + p[h - 1], 0)))),
-      el('tr', { class: 'score' }, el('td', null, 'Score'), holes.map((h, i) => el('td', { class: vals[i] == null ? '' : vals[i] < p[h - 1] ? 'under' : vals[i] > p[h - 1] ? 'over' : '' }, vals[i] == null ? '' : String(vals[i]))), el('td', { class: 'sum' }, done.length ? String(done.reduce((a, v) => a + v, 0)) : '')));
+    const mine = myTeam();
+    const teeRow = t => el('tr', { class: `t-${t.toLowerCase()}` }, el('th', { class: 'lbl', scope: 'row' }, t), holes.map(h => el('td', null, String(YARDS[t][h - 1]))), el('td', { class: 'sum' }, String(sumOf(holes.map(h => YARDS[t][h - 1])))));
+    return el('div', { class: 'paper' },
+      el('div', { class: 'paper-h' }, el('b', null, from === 1 ? 'Front 9' : 'Back 9'), el('span', null, from === 1 ? 'Scramble' : 'Alternate shot')),
+      el('table', { class: 'pc' },
+        el('colgroup', null, el('col', { class: 'lbl' }), holes.map(() => el('col')), el('col', { class: 'sum' })),
+        el('tbody', null,
+          el('tr', { class: 'par' }, el('th', { class: 'lbl', scope: 'row' }, 'Par'), holes.map(h => el('td', null, String(p[h - 1]))), el('td', { class: 'sum' }, String(sumOf(holes.map(h => p[h - 1]))))),
+          Object.keys(YARDS).map(teeRow),
+          el('tr', { class: 'hole' }, el('th', { class: 'lbl', scope: 'row' }, 'Hole'), holes.map(h => el('th', { scope: 'col' }, String(h))), el('th', { class: 'sum', scope: 'col' }, label)),
+          teamList.map(t => {
+            const vals = holes.map(h => strokesAt(t.id, h));
+            const done = vals.filter(v => v != null);
+            const names = playersOf(t);
+            return el('tr', { class: `team${mine && mine.id === t.id ? ' me' : ''}` },
+              el('th', { class: 'lbl', scope: 'row' }, names[0] || t.name, names[1] ? el('em', null, names[1]) : null),
+              holes.map((h, i) => el('td', null, mark(vals[i], p[h - 1]))),
+              el('td', { class: 'sum' }, done.length ? String(sumOf(done)) : ''));
+          }),
+          el('tr', { class: 'hcp' }, el('th', { class: 'lbl', scope: 'row' }, 'Handicap'), holes.map(h => el('td', null, String(HOLE_HCP[h - 1]))), el('td', { class: 'sum' }, '')))));
   }
-  function cardSheet(teamId) {
+  function totals(teamList) {
+    const mine = myTeam();
+    const rows = ranked(teamList.map(teamLine));
+    return el('div', { class: 'paper' },
+      el('table', { class: 'totals' },
+        el('thead', null, el('tr', null, el('th', null, 'Team'), el('th', null, 'Out'), el('th', null, 'In'), el('th', null, 'Tot'), el('th', null, '+/-'))),
+        el('tbody', null, rows.map(({ x }) => el('tr', { class: mine && mine.id === x.team.id ? 'me' : null },
+          el('th', { scope: 'row' }, x.team.name),
+          el('td', null, x.out == null ? '' : String(x.out)),
+          el('td', null, x.in == null ? '' : String(x.in)),
+          el('td', null, x.thru ? String(x.strokes) : ''),
+          el('td', { class: x.toPar != null && x.toPar < 0 ? 'under' : null }, x.thru ? fmtPar(x.toPar) : ''))))),
+      el('div', { class: 'legend' },
+        el('span', null, el('span', { class: 'mk u2' }), 'Eagle or better'), el('span', null, el('span', { class: 'mk u1' }), 'Birdie'),
+        el('span', null, el('span', { class: 'mk o1' }), 'Bogey'), el('span', null, el('span', { class: 'mk o2' }), 'Double or worse')));
+  }
+  function fullCardSheet() {
+    openSheet(() => (ev && ev.name) || 'Scorecard', () => ({ body: teams.length ? [nine(1, teams), nine(10, teams), totals(teams)] : el('p', null, 'No teams yet.') }));
+  }
+  function teamCardSheet(teamId) {
     openSheet(() => { const t = teamById(teamId); return t ? t.name : 'Scorecard'; }, () => {
       const t = teamById(teamId);
       if (!t) return { body: el('p', null, 'That team is no longer in the field.') };
-      const x = teamLine(t);
-      const edit = canEdit(t) ? el('button', { type: 'button', class: 'btn block' }, isAdmin && !(claim && claim.team === t.id) ? 'Fix scores (admin)' : 'Keep score') : null;
+      const edit = canEdit(t) ? el('button', { type: 'button', class: 'btn block' }, isAdmin && !(me && me.team === t.id) ? 'Fix scores (admin)' : 'Keep score') : null;
       if (edit) edit.onclick = () => scoreSheet(t.id);
       return { body: [
-        el('p', { class: 'sub' }, playersOf(t), t.start_hole && t.start_hole !== 1 ? ` \u00b7 starts on hole ${t.start_hole}` : ''),
-        el('div', { class: 'sc-h' }, el('span', null, 'Front 9'), el('span', { class: 'badge' }, 'Scramble')), nineTable(t, 1),
-        el('div', { class: 'sc-h' }, el('span', null, 'Back 9'), el('span', { class: 'badge alt' }, 'Alt shot')), nineTable(t, 10),
-        teePicker(),
-        el('div', { class: 'sc-total' }, el('span', null, x.thru === 18 ? 'Final' : x.thru ? `Thru ${x.thru}` : 'Not started'), el('span', null, 'Total ', el('b', null, x.thru ? String(x.strokes) : '-'), x.thru ? ` (${fmtPar(x.toPar)})` : ''))
+        el('p', { class: 'sub' }, playersOf(t).join(' and '), t.start_hole && t.start_hole !== 1 ? `. Starts on hole ${t.start_hole}.` : ''),
+        nine(1, [t]), nine(10, [t]), totals([t])
       ], foot: edit };
     });
   }
 
   /* ---------- Keep score ---------- */
+  function teePicker() {
+    return el('div', { class: 'tees' }, el('span', null, 'Yardage from'), Object.keys(YARDS).map(t => {
+      const b = el('button', { type: 'button', 'aria-pressed': String(t === tee) }, t);
+      b.onclick = () => { tee = t; store.set(TEE_KEY, t); if (sheetRender) sheetRender(); };
+      return b;
+    }));
+  }
   function scoreSheet(teamId) {
     const start = teamById(teamId);
     let hole = start ? firstOpen(start) : 1;
     openSheet(() => { const t = teamById(teamId); return t ? t.name : 'Keep score'; }, () => {
       const t = teamById(teamId);
       if (!t) return { body: el('p', null, 'That team is no longer in the field.') };
-      if (!canEdit(t)) return { body: [el('p', null, scoringOpen() ? "This phone isn't the scorer for this team." : 'Scoring is closed. Final scores are on the leaderboard.')], foot: el('button', { type: 'button', class: 'btn block', data: { close: '1' } }, 'Done') };
+      if (!canEdit(t)) return { body: [el('p', null, scoringOpen() ? "This phone can't score for this team." : 'Scoring is closed. Final scores are on the leaderboard.')], foot: el('button', { type: 'button', class: 'btn block', data: { close: '1' } }, 'Done') };
       const p = pars(), par = p[hole - 1], cur = strokesAt(t.id, hole), k = key(t.id, hole);
       const order = holeOrder(t), idx = order.indexOf(hole);
       const go = h => { hole = h; sheetRender(); };
@@ -516,17 +624,18 @@ button { -webkit-tap-highlight-color: transparent; }
       minus.onclick = () => setScore(t, hole, cur == null ? par : Math.max(MIN_STROKES, cur - 1));
       plus.onclick = () => setScore(t, hole, cur == null ? par : Math.min(MAX_STROKES, cur + 1));
       const diff = cur == null ? null : cur - par;
-      const names = { '-3': 'Albatross', '-2': 'Eagle', '-1': 'Birdie', '0': 'Par', '1': 'Bogey', '2': 'Double bogey' };
-      const rel = cur == null ? 'Tap + or \u2212 to start at par' : (cur === 1 && par > 1 ? 'Hole in one' : names[String(diff)] || `${fmtPar(diff)}`);
+      const names = { '-3': 'Albatross', '-2': 'Eagle', '-1': 'Birdie', '0': 'Par', '1': 'Bogey', '2': 'Double bogey', '3': 'Triple bogey' };
+      const rel = cur == null ? 'Tap + or \u2212 to start at par' : (cur === 1 ? 'Hole in one' : names[String(diff)] || fmtPar(diff));
       const state = failed.has(k) ? ['bad', 'Not saved yet. It will retry when you have signal.'] : pending.has(k) ? ['', 'Saving...'] : cur != null ? ['ok', 'Saved'] : ['', ''];
       const clear = cur != null ? el('button', { type: 'button', class: 'linkbtn' }, 'Clear this hole') : null;
       if (clear) clear.onclick = () => setScore(t, hole, null);
       const x = teamLine(t);
       const nextOpen = order.slice(idx + 1).concat(order.slice(0, idx)).find(h => strokesAt(t.id, h) == null);
       const foot = el('button', { type: 'button', class: 'btn block', disabled: cur == null }, nextOpen ? `Next: hole ${nextOpen}` : 'Done, see scorecard');
-      foot.onclick = () => { if (nextOpen) go(nextOpen); else cardSheet(t.id); };
+      foot.onclick = () => { if (nextOpen) go(nextOpen); else teamCardSheet(t.id); };
+      const mate = me && me.team === t.id ? playersOf(t).filter(n => n !== me.player) : [];
       return { body: [
-        el('div', { class: 'holebar' }, prev, el('div', { class: 'hn' }, el('b', null, `Hole ${hole}`), el('span', null, `Par ${par}`), el('span', { class: `badge${isAlt(hole) ? ' alt' : ''}` }, isAlt(hole) ? 'Alt shot' : 'Scramble'), el('span', { class: 'info' }, `${YARDS[tee][hole - 1]} yds (${tee}) \u00b7 Handicap ${HOLE_HCP[hole - 1]}`)), next),
+        el('div', { class: 'holebar' }, prev, el('div', { class: 'hn' }, el('b', null, `Hole ${hole}`), el('span', null, `Par ${par}`), el('span', { class: `badge${isAlt(hole) ? ' alt' : ''}` }, isAlt(hole) ? 'Alt shot' : 'Scramble'), el('span', { class: 'info' }, `${YARDS[tee][hole - 1]} yards from the ${tee} tees. Handicap ${HOLE_HCP[hole - 1]}.`)), next),
         el('div', { class: 'stepper' }, minus, el('output', { class: cur == null ? 'empty-v' : '', 'aria-live': 'polite' }, cur == null ? '-' : String(cur)), plus),
         el('p', { class: `rel${diff != null && diff < 0 ? ' under' : ''}` }, rel),
         el('p', { class: `savestate ${state[0]}` }, state[1], clear ? [' ', clear] : null),
@@ -536,89 +645,91 @@ button { -webkit-tap-highlight-color: transparent; }
           b.onclick = () => go(h);
           return b;
         }))),
-        el('div', { class: 'tot' }, el('span', null, 'Out ', el('b', null, x.out == null ? '-' : String(x.out)), ' \u00b7 In ', el('b', null, x.in == null ? '-' : String(x.in))), el('span', null, x.thru ? ['Total ', el('b', null, String(x.strokes)), ` (${fmtPar(x.toPar)}) thru ${x.thru}`] : 'No holes yet')),
-        teePicker()
+        el('div', { class: 'tot' }, el('span', null, 'Out ', el('b', null, x.out == null ? '-' : String(x.out)), ', In ', el('b', null, x.in == null ? '-' : String(x.in))), el('span', null, x.thru ? ['Total ', el('b', null, String(x.strokes)), ` (${fmtPar(x.toPar)}) thru ${x.thru}`] : 'No holes yet')),
+        teePicker(),
+        mate.length ? el('p', { class: 'sub', style: 'margin-top:14px' }, `${mate.join(' and ')} can enter scores for your team too. Whoever enters last wins, so pick one scorer per hole.`) : null
       ], foot };
     });
   }
 
-  function teePicker() {
-    return el('div', { class: 'tees' }, el('span', null, 'Yardage from'), Object.keys(YARDS).map(t => {
-      const b = el('button', { type: 'button', 'aria-pressed': String(t === tee) }, t);
-      b.onclick = () => { tee = t; store.set(TEE_KEY, t); if (sheetRender) sheetRender(); };
-      return b;
-    }));
-  }
-
-  /* ---------- Which team are you? ---------- */
-  function pickTeam() {
+  /* ---------- Who are you? ---------- */
+  function pickMe(then) {
     let picking = null, busy = false, err = '';
     loadClaims().then(() => { if (sheetRender) sheetRender(); });
-    openSheet(() => (picking ? 'Is this you?' : 'Which team are you?'), () => {
+    openSheet(() => (picking ? 'Is this you?' : 'Who are you?'), () => {
       if (picking) {
-        const t = teamById(picking);
-        const save = el('button', { type: 'button', class: 'btn block', disabled: busy }, busy ? 'Saving...' : `Yes, I'm scoring for ${t.name}`);
+        const t = teamById(picking.team);
+        const mates = t ? playersOf(t).filter(n => n !== picking.player) : [];
+        const save = el('button', { type: 'button', class: 'btn block', disabled: busy }, busy ? 'Saving...' : `Yes, I'm ${picking.player}`);
         save.onclick = async () => {
           busy = true; err = ''; sheetRender();
           const token = newKey();
           let res;
-          try { res = await rpc('tc_claim_team', { p_team: t.id, p_token: token }); }
+          try { res = await rpc('tc_claim_player', { p_team: picking.team, p_player: picking.player, p_token: token }); }
           catch (e) { err = "Couldn't save that. Check your connection and try again."; busy = false; sheetRender(); return; }
-          if (res !== 'claimed' && res !== 'yours') { claimed.add(t.id); err = `${t.name} already has a scorer on another phone. If that's wrong, ask the organizer to reset it.`; picking = null; busy = false; sheetRender(); return; }
-          claim = { team: t.id, token }; store.set(CLAIM_KEY, JSON.stringify(claim)); claimed.add(t.id);
+          if (res !== 'claimed' && res !== 'yours') { claimed.add(ckey(picking.team, picking.player)); err = `${picking.player} is already set up on another phone. If that's wrong, ask Jack to reset it.`; picking = null; busy = false; sheetRender(); return; }
+          me = { team: picking.team, player: picking.player, token }; store.set(ME_KEY, JSON.stringify(me)); store.del(WATCH_KEY);
+          claimed.add(ckey(me.team, me.player));
           closeSheet(true); renderHome();
-          setTimeout(() => linkSheet(true, () => scoreSheet(t.id)), 150);
+          const teamId = me.team;
+          setTimeout(() => linkSheet(true, () => (then ? then() : scoreSheet(teamId))), 150);
         };
-        const back = el('button', { type: 'button', class: 'linkbtn', disabled: busy }, 'Not my team, pick again'); back.onclick = () => { picking = null; sheetRender(); };
-        return { body: [err ? el('p', { class: 'err' }, err) : null, el('div', { class: 'bigcard' }, faces(t), el('b', null, t.name), el('span', null, playersOf(t))),
-          el('p', { class: 'sub center' }, 'Saving makes this phone the only one that can enter scores for this team.'), el('p', { class: 'center', style: 'margin:0' }, back)], foot: save };
+        const back = el('button', { type: 'button', class: 'linkbtn', disabled: busy }, "That's not me, go back"); back.onclick = () => { picking = null; sheetRender(); };
+        return { body: [err ? el('p', { class: 'err' }, err) : null,
+          el('div', { class: 'confirm' }, face(picking.player, 'xl'), el('p', null, "You're ", el('b', null, picking.player), t ? [', on ', el('b', null, t.name), '.'] : '.'),
+            el('p', { class: 'sub', style: 'margin:0' }, `This phone will keep score for your team${mates.length ? `, the same as ${mates.join(' and ')}'s` : ''}. It stays set up as you for the round.`)),
+          el('p', { class: 'center', style: 'margin:0' }, back)], foot: save };
       }
-      return { body: [err ? el('p', { class: 'err' }, err) : null, el('p', { class: 'sub' }, 'Tap your team. One phone per team keeps score.'),
-        el('ul', { class: 'teams' }, teams.map(t => {
-          const taken = claimed.has(t.id);
-          const b = el('button', { type: 'button', disabled: taken, 'aria-label': taken ? `${t.name}, already has a scorer` : t.name }, faces(t), el('b', null, t.name), el('em', null, taken ? 'Taken' : (t.start_hole && t.start_hole !== 1 ? `Hole ${t.start_hole}` : '')), el('span', null, playersOf(t)));
-          b.onclick = () => { picking = t.id; err = ''; sheetRender(); };
-          return el('li', null, b);
-        }))] };
+      const watch = el('button', { type: 'button', class: 'linkbtn' }, "I'm just watching");
+      watch.onclick = () => { store.set(WATCH_KEY, '1'); closeSheet(true); };
+      return { body: [err ? el('p', { class: 'err' }, err) : null,
+        el('p', { class: 'sub' }, 'Tap your face. Your phone can then keep score for your team.'),
+        teams.map(t => el('section', { class: 'who-team' }, el('h3', null, t.name), el('div', { class: 'who-row' }, playersOf(t).map(p => {
+          const taken = claimed.has(ckey(t.id, p));
+          const b = el('button', { type: 'button', disabled: taken, 'aria-label': taken ? `${p}, already set up on another phone` : p }, face(p, 'lg'), p, taken ? el('small', null, 'Already set up') : null);
+          b.onclick = () => { picking = { team: t.id, player: p }; err = ''; sheetRender(); };
+          return b;
+        })))),
+        el('p', { class: 'center', style: 'margin:4px 0 0' }, watch)] };
     });
   }
 
-  // Personal link: puts this scorer's key back on a phone that forgot it.
-  const myLink = () => (claim ? `${location.origin}${location.pathname}#team=${claim.team}.${claim.token}` : '');
+  // Personal link: puts this player's key back on a phone that forgot it.
+  const myLink = () => (me ? `${location.origin}${location.pathname}#me=${me.team}.${encodeURIComponent(me.player)}.${me.token}` : '');
   function linkSheet(fresh, then) {
-    if (!claim) return;
+    if (!me) return;
     const t = myTeam();
-    openSheet(fresh ? "You're the scorer" : 'Your link', () => {
+    openSheet(fresh ? `You're in, ${me.player}` : 'Your link', () => {
       const share = el('button', { type: 'button', class: 'btn block' }, 'Text my link to myself');
       share.onclick = async () => {
         const url = myLink();
         try {
-          if (navigator.share) await navigator.share({ title: 'My scoring link', text: `My scoring link${t ? ` for ${t.name}` : ''}. Open it if the site ever forgets my team:`, url });
+          if (navigator.share) await navigator.share({ title: 'My scoring link', text: `My scoring link (${me.player}). Open it if the site ever forgets me:`, url });
           else { await navigator.clipboard.writeText(url); toast('Link copied. Paste it in a text to yourself.'); }
         } catch (e) { /* closed the share sheet */ }
       };
       const copy = el('button', { type: 'button', class: 'linkbtn' }, 'Copy link instead');
       copy.onclick = async () => { try { await navigator.clipboard.writeText(myLink()); toast('Link copied.'); } catch (e) { toast("Couldn't copy. Use Text my link to myself."); } };
       const done = el('button', { type: 'button', class: 'linkbtn', data: { close: '1' } }, fresh ? 'Skip, start scoring' : 'Done');
-      return { body: [el('div', { class: 'bigcard' }, t ? faces(t) : null, el('b', null, t ? t.name : 'Your team'), el('span', null, t ? playersOf(t) : '')),
-        el('p', { class: 'center' }, "Save your personal link. If this phone forgets your team, open the link and you're back in."),
-        el('p', { class: 'sub center' }, "Don't add this site to your home screen: that copy won't know your team. Keep the link to yourself."),
+      return { body: [el('div', { class: 'confirm' }, face(me.player, 'xl'), el('p', null, t ? ['Scoring for ', el('b', null, t.name), '.'] : '')),
+        el('p', { class: 'center' }, "Save your personal link. If this phone forgets you, open the link and you're back in."),
+        el('p', { class: 'sub center' }, "Don't add this site to your home screen: that copy won't know who you are. Keep the link to yourself."),
         el('p', { class: 'center', style: 'margin:8px 0 0' }, copy), el('p', { class: 'center', style: 'margin:4px 0 0' }, done)], foot: share };
     }, { onClose: () => { if (then) then(); } });
   }
   async function restoreFromLink(raw) {
-    const dot = raw.lastIndexOf('.');
-    const team = Number(raw.slice(0, dot)), token = raw.slice(dot + 1);
     history.replaceState(null, '', location.pathname + location.search);
-    if (!Number.isInteger(team) || !/^[0-9a-f]{64}$/.test(token)) { toast("That link doesn't look right."); return; }
+    const m = /^(\d+)\.(.+)\.([0-9a-f]{64})$/.exec(raw);
+    if (!m) { toast("That link doesn't look right."); return; }
+    const team = Number(m[1]), player = decodeURIComponent(m[2]), token = m[3];
     try {
-      const res = await rpc('tc_claim_team', { p_team: team, p_token: token });
+      const res = await rpc('tc_claim_player', { p_team: team, p_player: player, p_token: token });
       if (res === 'yours' || res === 'claimed') {
-        claim = { team, token }; store.set(CLAIM_KEY, JSON.stringify(claim)); claimed.add(team);
+        me = { team, player, token }; store.set(ME_KEY, JSON.stringify(me)); store.del(WATCH_KEY); claimed.add(ckey(team, player));
         if (sheet.open) closeSheet(true);
-        render(); const t = teamById(team); toast(t ? `Welcome back. This phone scores for ${t.name}.` : 'Welcome back.');
-      } else toast('That link is out of date. Ask the organizer to reset your team.');
-    } catch (e) { toast("Couldn't restore your team. Check your connection and open the link again."); }
+        render(); toast(`Welcome back, ${player}.`);
+      } else toast('That link is out of date. Ask Jack to reset you.');
+    } catch (e) { toast("Couldn't restore you. Check your connection and open the link again."); }
   }
 
   /* ---------- Admin ---------- */
@@ -628,54 +739,110 @@ button { -webkit-tap-highlight-color: transparent; }
     render();
   }
   function adminSheet() {
-    let busy = false, err = '';
-    loadClaims().then(() => { if (sheetRender) sheetRender(); });
+    let busy = '', err = '';
+    let drafts = null;          // working copies of the team list while editing
+    let parDraft = null, nameDraft = null;
+    const fresh = () => {
+      drafts = teams.map(t => ({ id: t.id, name: t.name, p1: playersOf(t)[0] || '', p2: playersOf(t)[1] || '', start: t.start_hole || 1 }));
+      parDraft = pars().slice(); nameDraft = (ev && ev.name) || '';
+    };
+    fresh();
+    loadClaims().then(() => { if (sheetRender && !typing()) sheetRender(); });
+    const run = async (label, fn, ok) => {
+      busy = label; err = ''; sheetRender();
+      try { await fn(); if (ok) toast(ok); await loadAll(); fresh(); }
+      catch (e) { err = String(e && e.message || "Couldn't save. Check your connection."); }
+      busy = ''; sheetRender();
+    };
     openSheet('Admin', () => {
       if (!isAdmin) {
-        const go = el('button', { type: 'button', class: 'btn block', disabled: busy }, busy ? 'Setting up...' : 'Make this phone the admin');
+        const go = el('button', { type: 'button', class: 'btn block', disabled: !!busy }, busy ? 'Setting up...' : 'Make this phone the admin');
         go.onclick = async () => {
-          busy = true; err = ''; sheetRender();
+          busy = 'claim'; err = ''; sheetRender();
           const k = newKey();
           try {
             const ok = await rpc('tc_claim_admin', { p_token: k });
-            if (ok === true) { adminKey = k; isAdmin = true; store.set(ADMIN_KEY, k); busy = false; render(); toast('This phone is the admin.'); return; }
-            err = 'An admin phone is already set up. To move it, clear the tc_admin table in Supabase and try again.';
+            if (ok === true) { adminKey = k; isAdmin = true; store.set(ADMIN_KEY, k); store.set(WATCH_KEY, '1'); busy = ''; render(); toast('This phone is the admin.'); return; }
+            err = 'An admin phone is already set up. Ask Claude to reset the admin if you need to move it.';
           } catch (e) { err = `Couldn't set it up (${e.message}). Try again.`; }
-          busy = false; sheetRender();
+          busy = ''; sheetRender();
         };
-        return { body: [err ? el('p', { class: 'err' }, err) : null, el('p', null, 'This makes this phone the admin: it can fix any score, free up a team whose scorer switched phones, and close scoring. Only one phone can be the admin, so do this on your own phone before you share the link.')], foot: go };
+        return { body: [err ? el('p', { class: 'err' }, err) : null, el('p', null, 'This makes this phone the admin. It can fix any score, edit the teams, players and pars, reset a phone, and close scoring. Only one phone can be the admin, so do this on your own phone before you share the link.')], foot: go };
       }
+
       const open = scoringOpen();
-      const toggle = el('button', { type: 'button', class: `btn block${open ? '' : ' ghost'}`, disabled: busy }, busy ? 'Saving...' : open ? 'Close scoring' : 'Reopen scoring');
-      toggle.onclick = async () => {
-        if (open && !confirm('Close scoring? Teams can no longer change scores. The leaderboard stays up, and you can reopen it.')) return;
-        busy = true; err = ''; sheetRender();
-        try { await rpc('tc_set_scoring', { p_open: !open, p_admin: adminKey }); if (ev) ev.scoring_open = !open; toast(open ? 'Scoring closed.' : 'Scoring reopened.'); reloadSoon(); }
-        catch (e) { err = "Couldn't change it. Check your connection."; }
-        busy = false; render();
+      const toggle = el('button', { type: 'button', class: `btn block${open ? '' : ' ghost'}`, disabled: !!busy }, busy === 'scoring' ? 'Saving...' : open ? 'Close scoring' : 'Reopen scoring');
+      toggle.onclick = () => {
+        if (open && !confirm('Close scoring? Phones can no longer change scores. The leaderboard stays up, and you can reopen it.')) return;
+        run('scoring', () => rpc('tc_set_scoring', { p_open: !open, p_admin: adminKey }), open ? 'Scoring closed.' : 'Scoring reopened.');
       };
-      const taken = teams.filter(t => claimed.has(t.id));
-      return { body: [err ? el('p', { class: 'err' }, err) : null,
-        el('p', null, 'This phone is the admin. Scoring is ', el('b', null, open ? 'open' : 'closed'), '.'),
-        el('p', { class: 'sub' }, 'To fix a score, tap that team on the leaderboard, then Fix scores.'),
-        el('div', { class: 'resets' }, el('h3', null, "Reset a team's phone"),
-          taken.length ? el('ul', null, taken.map(t => {
-            const b = el('button', { type: 'button', class: 'linkbtn' }, 'Reset');
-            b.onclick = async () => {
-              if (!confirm(`Reset ${t.name}? Their phone loses the team and anyone can claim it again. Scores stay.`)) return;
-              try { await rpc('tc_reset_team', { p_team: t.id, p_admin: adminKey }); claimed.delete(t.id); if (claim && claim.team === t.id) { claim = null; store.del(CLAIM_KEY); } toast(`${t.name} reset.`); render(); }
-              catch (e) { toast("Couldn't reset it."); }
-            };
-            return el('li', null, el('span', null, t.name), b);
-          })) : el('p', { class: 'sub' }, 'No team has a scorer yet.'))], foot: toggle };
-    });
+
+      // Event name and pars
+      const nameIn = el('input', { class: 'inp', value: nameDraft, maxlength: '60', 'aria-label': 'Event name', data: { keep: 'ev-name' } });
+      nameIn.oninput = () => { nameDraft = nameIn.value; };
+      const parGrid = from => el('div', { class: 'par-grid' }, Array.from({ length: 9 }, (_, i) => from + i).map(h => {
+        const s = el('select', { 'aria-label': `Par for hole ${h}`, data: { keep: `par-${h}` } }, [3, 4, 5, 6].map(v => el('option', { value: String(v) }, String(v))));
+        s.value = String(parDraft[h - 1]);
+        s.onchange = () => { parDraft[h - 1] = +s.value; };
+        return el('label', null, String(h), s);
+      }));
+      const saveEvent = el('button', { type: 'button', class: 'btn small', disabled: !!busy }, busy === 'event' ? 'Saving...' : 'Save name and pars');
+      saveEvent.onclick = () => run('event', () => rpc('tc_admin_set_event', { p_name: nameDraft, p_pars: parDraft, p_admin: adminKey }), 'Saved.');
+
+      // Teams
+      const teamForm = (d, isNew) => {
+        const nm = el('input', { class: 'inp', value: d.name, maxlength: '40', placeholder: 'Team name', 'aria-label': 'Team name', data: { keep: `t${d.id || 'new'}-name` } });
+        const a = el('input', { class: 'inp', value: d.p1, maxlength: '30', placeholder: 'Player 1', 'aria-label': 'Player 1', data: { keep: `t${d.id || 'new'}-p1` } });
+        const b = el('input', { class: 'inp', value: d.p2, maxlength: '30', placeholder: 'Player 2', 'aria-label': 'Player 2', data: { keep: `t${d.id || 'new'}-p2` } });
+        const st = el('select', { class: 'inp', 'aria-label': 'Starting hole', data: { keep: `t${d.id || 'new'}-start` } }, Array.from({ length: 18 }, (_, i) => el('option', { value: String(i + 1) }, `Hole ${i + 1}`)));
+        st.value = String(d.start);
+        nm.oninput = () => { d.name = nm.value; }; a.oninput = () => { d.p1 = a.value; }; b.oninput = () => { d.p2 = b.value; }; st.onchange = () => { d.start = +st.value; };
+        const save = el('button', { type: 'button', class: 'btn small', disabled: !!busy }, busy === `team-${d.id || 'new'}` ? 'Saving...' : isNew ? 'Add team' : 'Save team');
+        save.onclick = () => run(`team-${d.id || 'new'}`, () => rpc('tc_admin_save_team', { p_id: isNew ? null : d.id, p_name: d.name, p_players: [d.p1, d.p2].map(s => s.trim()).filter(Boolean), p_start: d.start, p_admin: adminKey }), isNew ? 'Team added.' : 'Team saved.');
+        let del = null;
+        if (!isNew) {
+          del = el('button', { type: 'button', class: 'linkbtn danger', disabled: !!busy }, 'Delete team');
+          del.onclick = () => { if (confirm(`Delete ${d.name}? Its scores go with it. This can't be undone.`)) run(`team-${d.id}`, () => rpc('tc_admin_delete_team', { p_id: d.id, p_admin: adminKey }), 'Team deleted.'); };
+        }
+        return el('div', { class: 'team-ed' },
+          el('label', { class: 'fld' }, el('span', null, 'Team name'), nm),
+          el('div', { class: 'row3' }, el('label', { class: 'fld' }, el('span', null, 'Player 1'), a), el('label', { class: 'fld' }, el('span', null, 'Player 2'), b), el('label', { class: 'fld' }, el('span', null, 'Starts'), st)),
+          el('div', { class: 'acts' }, save, del));
+      };
+      const blank = adminSheet.blank || (adminSheet.blank = { id: null, name: '', p1: '', p2: '', start: 1 });
+
+      // Phones that are set up
+      const phones = claimedRows.map(r => ({ ...r, team: teamById(r.team) })).filter(r => r.team);
+      return { body: el('div', { class: 'adm' },
+        err ? el('p', { class: 'err' }, err) : null,
+        el('h3', null, 'Scoring'),
+        el('p', { class: 'sub' }, 'Scoring is ', el('b', null, open ? 'open' : 'closed'), '. To fix a score, close this screen, tap the team on the leaderboard, then Fix scores.'),
+        toggle,
+        el('h3', null, 'Teams'),
+        drafts.map(d => teamForm(d, false)),
+        el('p', { class: 'sub', style: 'margin-top:14px' }, 'Add a team'),
+        teamForm(blank, true),
+        el('h3', null, 'Event and pars'),
+        el('label', { class: 'fld' }, el('span', null, 'Event name, shown at the top of the leaderboard'), nameIn),
+        el('p', { class: 'sub', style: 'margin:8px 0 6px' }, 'Par for each hole. Check these against the printed card.'),
+        parGrid(1), parGrid(10),
+        saveEvent,
+        el('h3', null, 'Phones'),
+        phones.length ? el('ul', { class: 'phones' }, phones.map(r => {
+          const b = el('button', { type: 'button', class: 'linkbtn', disabled: !!busy }, 'Reset');
+          b.onclick = () => { if (confirm(`Reset ${r.player}'s phone? They pick themselves again on their next visit. Scores stay.`)) run('reset', () => rpc('tc_reset_player', { p_team: r.team.id, p_player: r.player, p_admin: adminKey }), `${r.player} reset.`); };
+          return el('li', null, face(r.player), el('span', null, r.player, el('small', null, r.team.name)), b);
+        })) : el('p', { class: 'sub' }, 'Nobody has picked themselves yet.')
+      ) };
+    }, { onClose: () => { adminSheet.blank = null; } });
   }
 
   /* ---------- Links in the address bar ---------- */
   function handleHash() {
     const h = location.hash;
-    if (h.startsWith('#team=')) restoreFromLink(h.slice(6));
-    else if (h === '#admin') { history.replaceState(null, '', location.pathname + location.search); checkAdmin().then(adminSheet); }
+    if (h.startsWith('#me=')) { restoreFromLink(h.slice(4)); return true; }
+    if (h === '#admin') { history.replaceState(null, '', location.pathname + location.search); checkAdmin().then(adminSheet); return true; }
+    return false;
   }
   window.addEventListener('hashchange', handleHash);
 
@@ -693,7 +860,7 @@ button { -webkit-tap-highlight-color: transparent; }
   setInterval(() => {
     if (document.visibilityState !== 'visible') return;
     ticks++;
-    if (!liveOK || ticks % 4 === 0) loadAll();          // every 15s without live updates, every minute with them
+    if (!liveOK || ticks % 4 === 0) loadAll();
     if (pending.size && navigator.onLine !== false) retryAll();
   }, POLL_MS);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { loadAll(); retryAll(); } });
@@ -702,8 +869,10 @@ button { -webkit-tap-highlight-color: transparent; }
   (async () => {
     await loadAll();
     await checkAdmin();
-    handleHash();
+    const fromLink = handleHash();
     retryAll();
+    // First visit: ask who they are, unless they're the admin, already set up, or chose to just watch.
+    if (!fromLink && loaded && !me && !isAdmin && !store.get(WATCH_KEY) && teams.length && scoringOpen()) pickMe();
     if (document.readyState === 'complete') startLive(); else window.addEventListener('load', startLive);
   })();
 })();
