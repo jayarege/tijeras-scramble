@@ -304,7 +304,7 @@ button { -webkit-tap-highlight-color: transparent; }
   const teamById = id => teams.find(t => t.id === id) || null;
   const myTeam = () => (claim ? teamById(claim.team) : null);
   // Headshots are copied into this folder; anyone without one gets an initials circle.
-  const HEADSHOTS = { jack: 'jack.webp', chad: 'chad.webp', kyle: 'kyle-2.webp', cooper: 'cooper-2.webp', dane: 'dane.webp', bones: 'bones.webp' };
+  const HEADSHOTS = { jack: 'jack.webp', chad: 'chad.webp', kyle: 'kyle-2.webp', cooper: 'cooper-2.webp', dane: 'dane.webp', bones: 'bones-2.webp' };
   function face(name) {
     const n = String(name || '').trim();
     const file = HEADSHOTS[n.split(/\s+/)[0].toLowerCase()];
