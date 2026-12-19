@@ -135,6 +135,12 @@ button { -webkit-tap-highlight-color: transparent; }
 .holes button.wait { border-color: var(--gold); }
 .holes button[aria-current="true"] { background: var(--ink); border-color: var(--ink); color: #13294A; }
 .holes button[aria-current="true"] i { color: #0A1830; }
+.hn .info { display: block; margin-top: 3px; font-size: 14px; color: var(--muted); }
+.tees { display: flex; align-items: center; gap: 6px; margin: 12px 0 0; flex-wrap: wrap; }
+.tees > span { font-size: 13px; color: var(--muted); margin-right: 2px; }
+.tees button { min-height: 34px; padding: 0 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font: 700 12px/1 var(--body); letter-spacing: 0.04em; text-transform: uppercase; cursor: pointer; }
+.tees button[aria-pressed="true"] { background: var(--ink); color: #13294A; border-color: var(--ink); }
+.sc tr.info td { color: var(--muted); font-weight: 500; font-size: 12px; }
 .tot { display: flex; justify-content: space-between; margin: 6px 2px 0; font-size: 14px; color: var(--muted); }
 .tot b { color: var(--ink); }
 
@@ -184,9 +190,23 @@ button { -webkit-tap-highlight-color: transparent; }
   const REST = SUPA_URL + '/rest/v1/';
   const CLAIM_KEY = 'tc-claim', ADMIN_KEY = 'tc-admin', PENDING_KEY = 'tc-pending';
   const DEFAULT_PARS = [5, 4, 4, 4, 3, 4, 3, 5, 4, 4, 5, 4, 5, 3, 4, 3, 4, 4];
+  // Hole-by-hole course data for Tijeras Creek, from OpenGolfAPI (OpenStreetMap contributors, ODbL).
+  // Yardage per tee, and the hole handicap (1 = hardest). Check against the printed card.
+  const YARDS = {
+    Black:  [525, 380, 477, 435, 185, 410, 225, 585, 414, 374, 545, 342, 534, 195, 343, 172, 404, 458],
+    Blue:   [507, 346, 445, 402, 162, 393, 200, 550, 409, 342, 516, 337, 519, 165, 338, 167, 373, 409],
+    White:  [491, 326, 418, 369, 151, 366, 174, 524, 388, 327, 493, 328, 505, 142, 321, 149, 354, 380],
+    Green:  [466, 311, 391, 341, 131, 340, 157, 504, 364, 306, 468, 310, 480, 129, 305, 130, 311, 353],
+    Red:    [414, 280, 336, 308, 110, 312, 118, 442, 330, 275, 399, 281, 426, 111, 275, 119, 311, 283]
+  };
+  const HOLE_HCP = [15, 17, 1, 7, 13, 11, 5, 9, 3, 14, 8, 4, 16, 12, 18, 10, 2, 6];
+  const TEE_KEY = 'tc-tee';
+  let tee = store_get(TEE_KEY);
+  if (!YARDS[tee]) tee = 'Blue';
   const MIN_STROKES = 1, MAX_STROKES = 15;
   const SAVE_DELAY_MS = 500, POLL_MS = 15000;
 
+  function store_get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   /* ---------- Small helpers (same shape as gerlachelor) ---------- */
   const $ = id => document.getElementById(id);
   function el(tag, attrs, ...kids) {
@@ -456,6 +476,8 @@ button { -webkit-tap-highlight-color: transparent; }
     const label = from === 1 ? 'Out' : 'In';
     return el('table', { class: 'sc' },
       el('tr', null, el('th', null, 'Hole'), holes.map(h => el('th', null, String(h))), el('th', { class: 'sum' }, label)),
+      el('tr', { class: 'info' }, el('td', null, 'Yds'), holes.map(h => el('td', null, String(YARDS[tee][h - 1]))), el('td', { class: 'sum' }, String(holes.reduce((a, h) => a + YARDS[tee][h - 1], 0)))),
+      el('tr', { class: 'info' }, el('td', null, 'Hcp'), holes.map(h => el('td', null, String(HOLE_HCP[h - 1]))), el('td', { class: 'sum' }, '')),
       el('tr', { class: 'par' }, el('td', null, 'Par'), holes.map(h => el('td', null, String(p[h - 1]))), el('td', { class: 'sum' }, String(holes.reduce((a, h) => a + p[h - 1], 0)))),
       el('tr', { class: 'score' }, el('td', null, 'Score'), holes.map((h, i) => el('td', { class: vals[i] == null ? '' : vals[i] < p[h - 1] ? 'under' : vals[i] > p[h - 1] ? 'over' : '' }, vals[i] == null ? '' : String(vals[i]))), el('td', { class: 'sum' }, done.length ? String(done.reduce((a, v) => a + v, 0)) : '')));
   }
@@ -470,6 +492,7 @@ button { -webkit-tap-highlight-color: transparent; }
         el('p', { class: 'sub' }, playersOf(t), t.start_hole && t.start_hole !== 1 ? ` \u00b7 starts on hole ${t.start_hole}` : ''),
         el('div', { class: 'sc-h' }, el('span', null, 'Front 9'), el('span', { class: 'badge' }, 'Scramble')), nineTable(t, 1),
         el('div', { class: 'sc-h' }, el('span', null, 'Back 9'), el('span', { class: 'badge alt' }, 'Alt shot')), nineTable(t, 10),
+        teePicker(),
         el('div', { class: 'sc-total' }, el('span', null, x.thru === 18 ? 'Final' : x.thru ? `Thru ${x.thru}` : 'Not started'), el('span', null, 'Total ', el('b', null, x.thru ? String(x.strokes) : '-'), x.thru ? ` (${fmtPar(x.toPar)})` : ''))
       ], foot: edit };
     });
@@ -503,7 +526,7 @@ button { -webkit-tap-highlight-color: transparent; }
       const foot = el('button', { type: 'button', class: 'btn block', disabled: cur == null }, nextOpen ? `Next: hole ${nextOpen}` : 'Done, see scorecard');
       foot.onclick = () => { if (nextOpen) go(nextOpen); else cardSheet(t.id); };
       return { body: [
-        el('div', { class: 'holebar' }, prev, el('div', { class: 'hn' }, el('b', null, `Hole ${hole}`), el('span', null, `Par ${par}`), el('span', { class: `badge${isAlt(hole) ? ' alt' : ''}` }, isAlt(hole) ? 'Alt shot' : 'Scramble')), next),
+        el('div', { class: 'holebar' }, prev, el('div', { class: 'hn' }, el('b', null, `Hole ${hole}`), el('span', null, `Par ${par}`), el('span', { class: `badge${isAlt(hole) ? ' alt' : ''}` }, isAlt(hole) ? 'Alt shot' : 'Scramble'), el('span', { class: 'info' }, `${YARDS[tee][hole - 1]} yds (${tee}) \u00b7 Handicap ${HOLE_HCP[hole - 1]}`)), next),
         el('div', { class: 'stepper' }, minus, el('output', { class: cur == null ? 'empty-v' : '', 'aria-live': 'polite' }, cur == null ? '-' : String(cur)), plus),
         el('p', { class: `rel${diff != null && diff < 0 ? ' under' : ''}` }, rel),
         el('p', { class: `savestate ${state[0]}` }, state[1], clear ? [' ', clear] : null),
@@ -513,9 +536,18 @@ button { -webkit-tap-highlight-color: transparent; }
           b.onclick = () => go(h);
           return b;
         }))),
-        el('div', { class: 'tot' }, el('span', null, 'Out ', el('b', null, x.out == null ? '-' : String(x.out)), ' \u00b7 In ', el('b', null, x.in == null ? '-' : String(x.in))), el('span', null, x.thru ? ['Total ', el('b', null, String(x.strokes)), ` (${fmtPar(x.toPar)}) thru ${x.thru}`] : 'No holes yet'))
+        el('div', { class: 'tot' }, el('span', null, 'Out ', el('b', null, x.out == null ? '-' : String(x.out)), ' \u00b7 In ', el('b', null, x.in == null ? '-' : String(x.in))), el('span', null, x.thru ? ['Total ', el('b', null, String(x.strokes)), ` (${fmtPar(x.toPar)}) thru ${x.thru}`] : 'No holes yet')),
+        teePicker()
       ], foot };
     });
+  }
+
+  function teePicker() {
+    return el('div', { class: 'tees' }, el('span', null, 'Yardage from'), Object.keys(YARDS).map(t => {
+      const b = el('button', { type: 'button', 'aria-pressed': String(t === tee) }, t);
+      b.onclick = () => { tee = t; store.set(TEE_KEY, t); if (sheetRender) sheetRender(); };
+      return b;
+    }));
   }
 
   /* ---------- Which team are you? ---------- */
