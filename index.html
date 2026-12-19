@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="tc-build" content="2026-12-19.3">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0A1830">
 <title>Strikerdot Christmas Showdown: Live Leaderboard</title>
@@ -235,6 +236,15 @@ dialog.sheet.shim[open] { position: fixed; top: 0; left: 0; right: 0; z-index: 1
 .ct .bubs { color: var(--mark-under); font-style: italic; font-weight: 700; }
 .ct .none { color: var(--paper-muted); }
 .ct + .ct { margin-top: 12px; }
+/* Side-contest holes (5 and 8) stand out on every scorecard grid */
+.pc .cx { box-shadow: inset 2px 0 0 #C9A227, inset -2px 0 0 #C9A227; }
+.pc tr.par .cx { box-shadow: inset 2px 0 0 #C9A227, inset -2px 0 0 #C9A227, inset 0 2px 0 #C9A227; }
+.pc tr.hcp .cx { box-shadow: inset 2px 0 0 #C9A227, inset -2px 0 0 #C9A227, inset 0 -2px 0 #C9A227; }
+.pc tr.hole th.cx { background: #C9A227; color: #13213A; }
+.pc tr.hole th.cx small { display: block; margin-top: 1px; font: 800 8px/1 var(--body); letter-spacing: 0.02em; }
+.pc tr.team td.cx { background: #FFF3C7; }
+.cx-key { margin: 8px 2px 0; font: 600 12px/1.35 var(--body); color: var(--paper-muted); }
+.cx-key b { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; background: #C9A227; vertical-align: -1px; }
 .totals { width: 100%; border-collapse: collapse; font: 600 13px/1.2 var(--body); font-variant-numeric: tabular-nums; }
 .totals th, .totals td { padding: 7px 4px; border: 1px solid var(--paper-line); text-align: center; }
 .totals thead th { background: var(--card-green-dark); color: #fff; font-size: 11px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; }
@@ -450,7 +460,7 @@ dialog.sheet.shim[open] { position: fixed; top: 0; left: 0; right: 0; z-index: 1
   sheet.addEventListener('cancel', e => { if (sheetLocked) e.preventDefault(); });
   sheet.addEventListener('click', e => { if (e.target === sheet || (e.target.closest && e.target.closest('[data-close]'))) closeSheet(); });
   // Admin forms re-render on live updates; don't wipe what someone is typing.
-  const typing = () => { const a = document.activeElement; return !!(a && sheet.contains(a) && (a.tagName === 'INPUT' || a.tagName === 'SELECT')); };
+  const typingNow = () => { const a = document.activeElement; return !!(a && sheet.contains(a) && (a.tagName === 'INPUT' || a.tagName === 'SELECT')); };
 
   /* ---------- State ---------- */
   let ev = null, teams = [], loaded = false, loadError = '';
@@ -536,7 +546,7 @@ dialog.sheet.shim[open] { position: fixed; top: 0; left: 0; right: 0; z-index: 1
         apiAll('tc_scores?select=team_id,hole,strokes&order=team_id,hole'),
         api('tc_contests?select=team_id,contest,value,bubs').catch(() => null)
       ]);
-      if (contestRows) { contests.clear(); for (const c of contestRows) contests.set(`${c.team_id}|${c.contest}`, { value: c.value, bubs: !!c.bubs }); }
+      if (Array.isArray(contestRows)) { contests.clear(); for (const c of contestRows) contests.set(`${c.team_id}|${c.contest}`, { value: c.value, bubs: !!c.bubs }); }
       ev = evRows[0] || null;
       teams = teamRows;
       scores.clear();
@@ -697,25 +707,27 @@ dialog.sheet.shim[open] { position: fixed; top: 0; left: 0; right: 0; z-index: 1
     const sumOf = arr => arr.reduce((a, b) => a + b, 0);
     const label = from === 1 ? 'Out' : 'In';
     const mine = myTeam();
-    const teeRow = t => el('tr', { class: `t-${t.toLowerCase()}` }, el('th', { class: 'lbl', scope: 'row' }, t), holes.map(h => el('td', null, String(YARDS[t][h - 1]))), el('td', { class: 'sum' }, String(sumOf(holes.map(h => YARDS[t][h - 1])))));
+    const cx = h => (h === 5 || h === 8 ? 'cx' : null);
+    const teeRow = t => el('tr', { class: `t-${t.toLowerCase()}` }, el('th', { class: 'lbl', scope: 'row' }, t), holes.map(h => el('td', { class: cx(h) }, String(YARDS[t][h - 1]))), el('td', { class: 'sum' }, String(sumOf(holes.map(h => YARDS[t][h - 1])))));
     return el('div', { class: 'paper' },
       el('div', { class: 'paper-h' }, el('b', null, from === 1 ? 'Front 9' : 'Back 9'), el('span', null, from === 1 ? 'Scramble' : 'Alternate shot')),
       el('table', { class: 'pc' },
         el('colgroup', null, el('col', { class: 'lbl' }), holes.map(() => el('col')), el('col', { class: 'sum' })),
         el('tbody', null,
-          el('tr', { class: 'par' }, el('th', { class: 'lbl', scope: 'row' }, 'Par'), holes.map(h => el('td', null, String(p[h - 1]))), el('td', { class: 'sum' }, String(sumOf(holes.map(h => p[h - 1]))))),
+          el('tr', { class: 'par' }, el('th', { class: 'lbl', scope: 'row' }, 'Par'), holes.map(h => el('td', { class: cx(h) }, String(p[h - 1]))), el('td', { class: 'sum' }, String(sumOf(holes.map(h => p[h - 1]))))),
           Object.keys(YARDS).map(teeRow),
-          el('tr', { class: 'hole' }, el('th', { class: 'lbl', scope: 'row' }, 'Hole'), holes.map(h => el('th', { scope: 'col' }, String(h))), el('th', { class: 'sum', scope: 'col' }, label)),
+          el('tr', { class: 'hole' }, el('th', { class: 'lbl', scope: 'row' }, 'Hole'), holes.map(h => el('th', { scope: 'col', class: cx(h) }, String(h), h === 5 ? el('small', null, 'CTP') : h === 8 ? el('small', null, 'LD') : null)), el('th', { class: 'sum', scope: 'col' }, label)),
           teamList.map(t => {
             const vals = holes.map(h => strokesAt(t.id, h));
             const done = vals.filter(v => v != null);
             const names = playersOf(t);
             return el('tr', { class: `team${mine && mine.id === t.id ? ' me' : ''}` },
               el('th', { class: 'lbl', scope: 'row' }, names[0] || t.name, names[1] ? el('em', null, names[1]) : null),
-              holes.map((h, i) => el('td', null, mark(vals[i], p[h - 1]))),
+              holes.map((h, i) => el('td', { class: cx(h) }, mark(vals[i], p[h - 1]))),
               el('td', { class: 'sum' }, done.length ? String(sumOf(done)) : ''));
           }),
-          el('tr', { class: 'hcp' }, el('th', { class: 'lbl', scope: 'row', title: 'Hole handicap' }, 'Hcp'), holes.map(h => el('td', null, String(HOLE_HCP[h - 1]))), el('td', { class: 'sum' }, '')))));
+          el('tr', { class: 'hcp' }, el('th', { class: 'lbl', scope: 'row', title: 'Hole handicap' }, 'Hcp'), holes.map(h => el('td', { class: cx(h) }, String(HOLE_HCP[h - 1]))), el('td', { class: 'sum' }, '')))),
+      from === 1 ? el('p', { class: 'cx-key' }, el('b'), 'Hole 5: closest to the pin (CTP). Hole 8: long drive (LD).') : null);
   }
   function totals(teamList) {
     const mine = myTeam();
@@ -1122,7 +1134,40 @@ dialog.sheet.shim[open] { position: fixed; top: 0; left: 0; right: 0; z-index: 1
     if (!liveOK || ticks % 4 === 0) loadAll();
     if (pending.size && navigator.onLine !== false) retryAll();
   }, POLL_MS);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { loadAll(); retryAll(); } });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { loadAll(); retryAll(); checkForUpdate(true); } });
+
+  /* ---------- Auto-update: when a new version of the site is published, phones reload themselves ---------- */
+  // Bump BUILD and the tc-build meta tag together on every publish.
+  const BUILD = '2026-12-19.3';
+  let newerBuild = null, updateBusy = false;
+  const sheetIsOpen = () => !!(sheet.open || sheet.hasAttribute('open'));
+  const typing = () => { const a = document.activeElement; return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); };
+  function applyUpdate(force) {
+    if (!newerBuild || newerBuild === BUILD) return;
+    // Never yank a screen out from under someone entering a score; wait until it's closed.
+    if (!force && (sheetIsOpen() || typingNow())) return;
+    if (force && sheetIsOpen()) return;
+    let tried = null; try { tried = sessionStorage.getItem('tc-reloaded-for'); } catch (e) {}
+    if (tried === newerBuild) return;  // already reloaded once for this version and Safari still served the old one
+    try { sessionStorage.setItem('tc-reloaded-for', newerBuild); } catch (e) {}
+    location.replace(location.pathname + '?b=' + encodeURIComponent(newerBuild));
+  }
+  async function checkForUpdate(force) {
+    if (updateBusy || document.visibilityState !== 'visible') return;
+    updateBusy = true;
+    try {
+      const r = await fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' });
+      if (r.ok) { const m = /name="tc-build" content="([^"]+)"/.exec(await r.text()); if (m && m[1] !== BUILD) newerBuild = m[1]; }
+    } catch (e) {}
+    updateBusy = false;
+    applyUpdate(force);
+  }
+  setInterval(() => checkForUpdate(false), 45000);
+  sheet.addEventListener('close', () => setTimeout(() => applyUpdate(false), 400));
+  if (/[?&]b=/.test(location.search)) {
+    history.replaceState(null, '', location.pathname + location.hash);
+    setTimeout(() => toast('Site updated.'), 600);
+  }
 
   /* ---------- Go ---------- */
   (async () => {
