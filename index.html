@@ -561,7 +561,9 @@ dialog.sheet.shim[open] { position: fixed; top: 0; left: 0; right: 0; z-index: 1
       link.onclick = () => linkSheet(false);
       let adm = null;
       if (isAdmin) { adm = el('button', { type: 'button', class: 'linkbtn' }, 'Admin tools'); adm.onclick = adminSheet; }
-      actions.append(b, el('p', { class: 'me-line' }, `You're ${me.player}. `, link, adm ? [' ', adm] : null));
+      const ren = el('button', { type: 'button', class: 'linkbtn' }, 'Rename team');
+      ren.onclick = () => renameSheet(mine.id);
+      actions.append(b, el('p', { class: 'me-line' }, `You're ${me.player}. `, link, ' ', ren, adm ? [' ', adm] : null));
     } else if (!final && teams.length) {
       const b = el('button', { type: 'button', class: 'btn block' }, 'Who are you? Tap to keep score');
       b.onclick = () => pickMe();
@@ -637,7 +639,10 @@ dialog.sheet.shim[open] { position: fixed; top: 0; left: 0; right: 0; z-index: 1
       if (!t) return { body: el('p', null, 'That team is no longer in the field.') };
       const edit = canEdit(t) ? el('button', { type: 'button', class: 'btn block' }, isAdmin && !(me && me.team === t.id) ? 'Fix scores (admin)' : 'Keep score') : null;
       if (edit) edit.onclick = () => scoreSheet(t.id);
+      let ren = null;
+      if (canRename(t)) { ren = el('button', { type: 'button', class: 'linkbtn' }, 'Rename team'); ren.onclick = () => renameSheet(t.id); }
       return { body: [
+        ren ? el('p', { style: 'margin:-6px 0 6px' }, ren) : null,
         el('p', { class: 'sub' }, playersOf(t).join(' and '), t.start_hole && t.start_hole !== 1 ? `. Starts on hole ${t.start_hole}.` : ''),
         nine(1, [t]), nine(10, [t]), totals([t])
       ], foot: edit };
@@ -696,6 +701,37 @@ dialog.sheet.shim[open] { position: fixed; top: 0; left: 0; right: 0; z-index: 1
         teePicker(),
         mate.length ? el('p', { class: 'sub', style: 'margin-top:14px' }, `${mate.join(' and ')} can enter scores for your team too. Whoever enters last wins, so pick one scorer per hole.`) : null
       ], foot };
+    });
+  }
+
+  /* ---------- Rename your team (your own team only; the admin can rename any) ---------- */
+  const canRename = t => !!t && ((!!me && me.team === t.id) || isAdmin);
+  function renameSheet(teamId) {
+    const t0 = teamById(teamId);
+    let draft = t0 ? t0.name : '', busy = false, err = '';
+    openSheet('Rename team', () => {
+      const t = teamById(teamId);
+      if (!t || !canRename(t)) return { body: el('p', null, 'Only a phone on this team can rename it.') };
+      const inp = el('input', { class: 'inp', value: draft, maxlength: '40', autocomplete: 'off', autocapitalize: 'words', enterkeyhint: 'done', 'aria-label': 'Team name', data: { keep: 'rename' } });
+      inp.oninput = () => { draft = inp.value; save.disabled = busy || !draft.trim(); };
+      const save = el('button', { type: 'button', class: 'btn block', disabled: busy || !draft.trim() }, busy ? 'Saving...' : 'Save name');
+      const go = async () => {
+        if (!draft.trim()) return;
+        busy = true; err = ''; sheetRender();
+        try {
+          await rpc('tc_rename_team', { p_team: t.id, p_name: draft, ...auth() });
+          busy = false; closeSheet(true); toast('Team renamed.'); loadAll(); return;
+        } catch (e) {
+          const m = String(e && e.message || '');
+          err = /not your team/i.test(m) ? 'Only a phone on this team can rename it.' : /1 to 40/.test(m) ? 'Use 1 to 40 characters.' : "Couldn't save. Check your connection and try again.";
+        }
+        busy = false; sheetRender();
+      };
+      save.onclick = go;
+      inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); go(); } };
+      return { body: [err ? el('p', { class: 'err' }, err) : null,
+        el('label', { class: 'fld' }, el('span', null, 'Team name, up to 40 characters'), inp),
+        el('p', { class: 'sub' }, 'Everyone sees the new name on the leaderboard right away.')], foot: save };
     });
   }
 
