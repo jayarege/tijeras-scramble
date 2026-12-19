@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="tc-build" content="2026-12-19.3">
+<meta name="tc-build" content="2026-12-19.4">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0A1830">
 <title>Strikerdot Christmas Showdown: Live Leaderboard</title>
@@ -86,6 +86,17 @@ button { -webkit-tap-highlight-color: transparent; }
 .tv-par.under { color: #FF8C7A; }
 .tv-thru { text-align: right; font: 800 16px/1 var(--body); color: var(--gold); }
 .tv-empty { padding: 22px 16px; color: rgba(255, 255, 255, 0.8); font-size: 15px; }
+/* Leaderboard / Longest drive toggle */
+.tv-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 10px 12px 4px; }
+.tv-tabs button { min-height: 44px; padding: 0 8px; border: 1.5px solid rgba(255, 255, 255, 0.35); border-radius: 8px; background: transparent; color: #fff; font: 800 15px/1 var(--display); letter-spacing: 0.05em; text-transform: uppercase; cursor: pointer; }
+.tv-tabs button[aria-selected="true"] { border-color: var(--gold); background: var(--gold); color: #13213A; }
+.tv-cols.ld, .tv-row.ld { grid-template-columns: 32px minmax(0, 1fr) 88px; }
+.tv-ld { text-align: right; font: 800 22px/1 var(--body); color: var(--gold); font-variant-numeric: tabular-nums; }
+.tv-ld small { display: block; margin-top: 3px; font: 700 10px/1 var(--body); letter-spacing: 0.1em; text-transform: uppercase; color: rgba(255, 255, 255, 0.7); }
+.tv-ld.bubs { font: italic 700 13px/1.15 var(--body); color: #FF8C7A; }
+.tv-ld.none { font-weight: 600; color: rgba(255, 255, 255, 0.5); }
+.tv-ldact { padding: 4px 12px 12px; }
+.tv-ldact .btn { min-height: 48px; }
 .tv-tick { display: flex; align-items: center; gap: 10px; padding: 7px 10px; background: #071226; border-top: 1px solid rgba(255, 255, 255, 0.12); font: 600 12px/1.25 var(--body); color: rgba(255, 255, 255, 0.85); }
 .tv-tick b { flex: none; padding: 4px 8px; background: #1C6FB0; color: #fff; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; font-size: 11px; }
 .tv-tick b.final { background: #fff; color: #0D2140; }
@@ -634,6 +645,7 @@ dialog.sheet.shim[open] { position: fixed; top: 0; left: 0; right: 0; z-index: 1
   // Re-fit whenever the board itself changes width (images loading, rotation, Safari's toolbar).
   if (window.ResizeObserver) { let lastW = 0; new ResizeObserver(entries => { const w = Math.round(entries[0].contentRect.width); if (w !== lastW) { lastW = w; refit(); } }).observe(document.getElementById('home')); }
 
+  let homeTab = 'board';   // 'board' or 'ld' (longest drive)
   function renderHome() {
     const home = $('home');
     const notice = $('notice');
@@ -644,8 +656,32 @@ dialog.sheet.shim[open] { position: fixed; top: 0; left: 0; right: 0; z-index: 1
     const final = !scoringOpen();
     const sub = [ev && ev.course, fmtDate(ev && ev.play_date)].filter(Boolean).join(', ');
     const mine = myTeam();
+    const tabBtn = (id, label) => { const b = el('button', { type: 'button', role: 'tab', 'aria-selected': homeTab === id ? 'true' : 'false' }, label); b.onclick = () => { if (homeTab !== id) { homeTab = id; renderHome(); } }; return b; };
+    const ldC = CONTESTS[1], ldBest = contestBest(ldC);
+    const ldRank = t => { const r = contestOf(t.id, 'ld'); return r && !r.bubs && r.value != null ? 0 : r && r.bubs ? 1 : 2; };
+    const ldRows = teams.slice().sort((a, b) => ldRank(a) - ldRank(b) || (ldRank(a) === 0 ? contestOf(b.id, 'ld').value - contestOf(a.id, 'ld').value : 0) || a.id - b.id);
+    const ldAny = teams.some(t => contestOf(t.id, 'ld'));
+    const ldMine = mine && canEdit(mine) ? contestOf(mine.id, 'ld') : null;
+    let ldBtn = null;
+    if (mine && canEdit(mine)) { ldBtn = el('button', { type: 'button', class: 'btn block' }, ldMine ? 'Change our drive' : 'Enter our drive'); ldBtn.onclick = () => driveSheet(mine.id); }
     const board = el('div', { class: 'tvlb' },
       el('div', { class: 'tv-head' }, flagIcon(), el('div', null, el('h1', { class: 'tv-title' }, (ev && ev.name) || 'Leaderboard'), sub ? el('p', { class: 'tv-sub' }, sub) : null)),
+      teams.length ? el('div', { class: 'tv-tabs', role: 'tablist' }, tabBtn('board', 'Leaderboard'), tabBtn('ld', 'Longest drive')) : null,
+      homeTab === 'ld' && teams.length ? [
+        el('div', { class: 'tv-cols ld' }, el('span', null, 'Team'), el('span', { class: 'tv-c' }, 'Hole 8 drive')),
+        el('ol', { class: 'tv-rows' }, ldRows.map((t, i) => {
+          const r = contestOf(t.id, 'ld'), has = ldRank(t) === 0;
+          const pos = has ? String(1 + ldRows.filter(o => ldRank(o) === 0 && contestOf(o.id, 'ld').value > r.value).length) : '';
+          const name = el('button', { type: 'button', class: 'tv-name', 'aria-label': canEdit(t) ? `${t.name}, enter long drive` : `${t.name}, open scorecard` }, faces(t), el('span', null, el('b', null, t.name), el('small', null, has && r.value === ldBest ? 'Longest so far' : playersOf(t).join(' and '))));
+          name.onclick = () => (canEdit(t) ? driveSheet(t.id) : teamCardSheet(t.id));
+          const val = has ? el('span', { class: 'tv-ld' }, String(r.value), el('small', null, 'yards')) : r && r.bubs ? el('span', { class: 'tv-ld bubs' }, 'Not today bubs') : el('span', { class: 'tv-ld none' }, '-');
+          return el('li', { class: `tv-row ld${mine && mine.id === t.id ? ' mine' : ''}` }, el('span', { class: 'tv-pos' }, pos), name, val);
+        })),
+        ldBtn ? el('div', { class: 'tv-ldact' }, ldBtn) : null,
+        el('div', { class: 'tv-tick' },
+          el('b', { class: final ? 'final' : (liveOK ? '' : 'off') }, final ? 'Final' : (liveOK ? 'Live' : 'Updating')),
+          el('span', null, ldAny ? 'Long drive on hole 8. Longest in yards wins.' : 'Long drive on hole 8. Waiting for the first drive.'))
+      ] : [
       el('div', { class: 'tv-cols' }, el('span', null, 'Team'), el('span', { class: 'tv-c' }, 'Par'), el('span', { class: 'tv-c' }, 'Thru')),
       teams.length ? el('ol', { class: 'tv-rows' }, rows.map(({ x, pos }) => {
         const t = x.team;
@@ -659,7 +695,7 @@ dialog.sheet.shim[open] { position: fixed; top: 0; left: 0; right: 0; z-index: 1
       })) : el('p', { class: 'tv-empty' }, 'No teams yet. The admin adds them from the Admin screen.'),
       el('div', { class: 'tv-tick' },
         el('b', { class: final ? 'final' : (liveOK ? '' : 'off') }, final ? 'Final' : (liveOK ? 'Live' : 'Updating')),
-        el('span', null, final ? 'Scoring is closed.' : anyScore ? 'Front 9 scramble, back 9 alternate shot. Gross.' : 'Front 9 scramble, back 9 alternate shot. Waiting for the first score.')));
+        el('span', null, final ? 'Scoring is closed.' : anyScore ? 'Front 9 scramble, back 9 alternate shot. Gross.' : 'Front 9 scramble, back 9 alternate shot. Waiting for the first score.'))]);
 
     const actions = el('div', { class: 'actions' });
     let meLine = null;
@@ -770,6 +806,45 @@ dialog.sheet.shim[open] { position: fixed; top: 0; left: 0; right: 0; z-index: 1
           return el('tr', { class: lead ? 'lead' : null }, el('th', { scope: 'row' }, t.name, lead ? el('span', { class: 'flag' }, 'Leader') : null), el('td', { class: 'r' }, res));
         })));
     }));
+  }
+
+  function driveSheet(teamId) {
+    let yds = '', busy = false;
+    async function save(t, value, bubs) {
+      const k = `${t.id}|ld`, before = contests.get(k);
+      if (value == null && !bubs) contests.delete(k); else contests.set(k, { value: bubs ? null : value, bubs });
+      busy = true; if (sheetRender) sheetRender(); renderHome();
+      try {
+        await rpc('tc_set_contest', { p_team: t.id, p_contest: 'ld', p_value: value, p_bubs: bubs, ...auth() });
+        busy = false; closeSheet(true); toast(bubs ? 'Not today bubs. Saved.' : value == null ? 'Cleared.' : `Saved: ${value} yards.`); loadAll(); return;
+      } catch (e) {
+        if (before) contests.set(k, before); else contests.delete(k);
+        const m = String(e && e.message || '');
+        toast(/not your team/i.test(m) ? "This phone can't enter that for this team." : /scoring closed/i.test(m) ? 'Scoring is closed.' : "Couldn't save. Check your signal and try again.");
+      }
+      busy = false; if (sheetRender) sheetRender(); renderHome();
+    }
+    openSheet('Long drive, hole 8', () => {
+      const t = teamById(teamId);
+      const done = el('button', { type: 'button', class: 'btn block', data: { close: '1' } }, 'Done');
+      if (!t || !canEdit(t)) return { body: [el('p', null, scoringOpen() ? "This phone can't enter a drive for this team." : 'Scoring is closed.')], foot: done };
+      const r = contestOf(t.id, 'ld');
+      const inp = el('input', { type: 'number', inputmode: 'numeric', pattern: '[0-9]*', min: '1', max: '500', placeholder: '280', value: yds, 'aria-label': 'Yards', data: { keep: 'ld-yds' } });
+      inp.oninput = () => { yds = inp.value; };
+      const saveBtn = el('button', { type: 'button', class: 'btn', disabled: busy }, busy ? 'Saving...' : 'Save');
+      saveBtn.onclick = () => { const v = parseInt(yds, 10); if (!yds || isNaN(v) || v < 1 || v > 500) { toast('Enter the drive in yards, 1 to 500.'); return; } save(t, v, false); };
+      const bubs = el('button', { type: 'button', class: 'btn ghost', disabled: busy }, 'Not today bubs');
+      bubs.onclick = () => save(t, null, true);
+      const clear = r ? el('button', { type: 'button', class: 'linkbtn' }, 'Clear') : null;
+      if (clear) clear.onclick = () => save(t, null, false);
+      return { body: [
+        isAdmin && !(me && me.team === t.id) ? el('p', { class: 'sub' }, `Admin: entering for ${t.name}.`) : el('p', { class: 'sub' }, `${t.name}: your team's best drive on hole 8.`),
+        el('section', { class: 'ctest' },
+          el('h3', null, 'Long drive'),
+          el('p', { class: 'now' }, !r ? 'Nothing entered yet.' : r.bubs ? ['Saved: ', el('b', null, 'Not today bubs')] : ['Saved: ', el('b', null, `${r.value} yds`)], clear ? [' ', clear] : null),
+          el('div', { class: 'ins one' }, el('label', null, 'Yards', inp)),
+          el('div', { class: 'acts' }, saveBtn, bubs))] };
+    });
   }
 
   function fullCardSheet() {
@@ -1138,7 +1213,7 @@ dialog.sheet.shim[open] { position: fixed; top: 0; left: 0; right: 0; z-index: 1
 
   /* ---------- Auto-update: when a new version of the site is published, phones reload themselves ---------- */
   // Bump BUILD and the tc-build meta tag together on every publish.
-  const BUILD = '2026-12-19.3';
+  const BUILD = '2026-12-19.4';
   let newerBuild = null, updateBusy = false;
   const sheetIsOpen = () => !!(sheet.open || sheet.hasAttribute('open'));
   const typing = () => { const a = document.activeElement; return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); };
