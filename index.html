@@ -214,6 +214,27 @@ dialog.sheet.shim[open] { position: fixed; top: 0; left: 0; right: 0; z-index: 1
 .mk.u2 { border: 1.5px solid var(--mark-under); border-radius: 50%; color: var(--mark-under); box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px var(--mark-under); width: 20px; height: 20px; }
 .mk.o1 { border: 1.5px solid var(--mark-over); border-radius: 2px; color: var(--mark-over); width: 22px; height: 22px; }
 .mk.o2 { border: 1.5px solid var(--mark-over); border-radius: 2px; color: var(--mark-over); box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px var(--mark-over); width: 18px; height: 18px; }
+/* Side contests: closest to the pin (hole 5) and long drive (hole 8) */
+.ctest { margin: 6px 0 16px; padding: 12px; border: 1px solid #8A6A1C; border-radius: 10px; background: #1B2B45; }
+.ctest h3 { margin: 0 0 4px; font: 800 17px/1.1 var(--display); letter-spacing: 0.04em; text-transform: uppercase; color: var(--gold); }
+.ctest .now { margin: 0 0 10px; font-size: 14px; color: var(--muted); }
+.ctest .now b { color: var(--ink); }
+.ctest .ins { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 8px; }
+.ctest .ins.one { grid-template-columns: 1fr; }
+.ctest .ins label { display: grid; gap: 4px; font-size: 12px; font-weight: 700; color: var(--muted); }
+.ctest .ins input { width: 100%; min-height: 48px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font: 700 20px/1 var(--body); }
+.ctest .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ctest .acts .btn { min-height: 46px; font-size: 15px; }
+.ct { width: 100%; border-collapse: collapse; font: 600 13px/1.25 var(--body); font-variant-numeric: tabular-nums; }
+.ct caption { padding: 4px 4px 6px; text-align: left; font: 800 14px/1 var(--display); letter-spacing: 0.05em; text-transform: uppercase; color: var(--paper-ink); }
+.ct caption span { float: right; font: 700 11px/1 var(--body); letter-spacing: 0.04em; color: var(--card-green-dark); }
+.ct th, .ct td { padding: 7px 6px; border: 1px solid var(--paper-line); text-align: left; }
+.ct td.r { text-align: right; white-space: nowrap; }
+.ct tr.lead > * { background: #FFF3C7; font-weight: 800; }
+.ct .flag { display: inline-block; margin-left: 6px; padding: 2px 5px; border-radius: 3px; background: var(--card-green-dark); color: #fff; font: 800 10px/1.2 var(--body); letter-spacing: 0.05em; text-transform: uppercase; vertical-align: 1px; }
+.ct .bubs { color: var(--mark-under); font-style: italic; font-weight: 700; }
+.ct .none { color: var(--paper-muted); }
+.ct + .ct { margin-top: 12px; }
 .totals { width: 100%; border-collapse: collapse; font: 600 13px/1.2 var(--body); font-variant-numeric: tabular-nums; }
 .totals th, .totals td { padding: 7px 4px; border: 1px solid var(--paper-line); text-align: center; }
 .totals thead th { background: var(--card-green-dark); color: #fff; font-size: 11px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; }
@@ -434,6 +455,7 @@ dialog.sheet.shim[open] { position: fixed; top: 0; left: 0; right: 0; z-index: 1
   /* ---------- State ---------- */
   let ev = null, teams = [], loaded = false, loadError = '';
   const scores = new Map();     // "team|hole" -> strokes saved in the database
+  const contests = new Map();   // "team|ctp" or "team|ld" -> { value, bubs }  (ctp in inches, ld in yards)
   const pending = new Map();    // "team|hole" -> strokes (or null) waiting to save
   const failed = new Set();
   const saveTimers = new Map();
@@ -508,11 +530,13 @@ dialog.sheet.shim[open] { position: fixed; top: 0; left: 0; right: 0; z-index: 1
   }
   async function loadAll() {
     try {
-      const [evRows, teamRows, scoreRows] = await Promise.all([
+      const [evRows, teamRows, scoreRows, contestRows] = await Promise.all([
         api('tc_event?id=eq.1&select=*'),
         api('tc_teams?select=id,name,players,start_hole&order=id'),
-        apiAll('tc_scores?select=team_id,hole,strokes&order=team_id,hole')
+        apiAll('tc_scores?select=team_id,hole,strokes&order=team_id,hole'),
+        api('tc_contests?select=team_id,contest,value,bubs').catch(() => null)
       ]);
+      if (contestRows) { contests.clear(); for (const c of contestRows) contests.set(`${c.team_id}|${c.contest}`, { value: c.value, bubs: !!c.bubs }); }
       ev = evRows[0] || null;
       teams = teamRows;
       scores.clear();
@@ -709,8 +733,35 @@ dialog.sheet.shim[open] { position: fixed; top: 0; left: 0; right: 0; z-index: 1
         el('span', null, el('span', { class: 'mk u2' }), 'Eagle or better'), el('span', null, el('span', { class: 'mk u1' }), 'Birdie'),
         el('span', null, el('span', { class: 'mk o1' }), 'Bogey'), el('span', null, el('span', { class: 'mk o2' }), 'Double or worse')));
   }
+  /* ---------- Side contests ---------- */
+  const CONTESTS = [
+    { id: 'ctp', hole: 5, title: 'Closest to the pin', better: (a, b) => a - b },
+    { id: 'ld', hole: 8, title: 'Long drive', better: (a, b) => b - a }
+  ];
+  const contestOf = (teamId, id) => contests.get(`${teamId}|${id}`) || null;
+  const fmtContest = (id, v) => (id === 'ctp' ? `${Math.floor(v / 12)} ft ${v % 12} in` : `${v} yds`);
+  function contestBest(c) {
+    const vals = teams.map(t => contestOf(t.id, c.id)).filter(r => r && !r.bubs && r.value != null).map(r => r.value);
+    return vals.length ? vals.sort(c.better)[0] : null;
+  }
+  function contestsPanel(teamList) {
+    return el('div', { class: 'paper' }, CONTESTS.map(c => {
+      const best = contestBest(c);
+      const rows = teamList.map(t => ({ t, r: contestOf(t.id, c.id) }));
+      const rank = x => (x.r && !x.r.bubs && x.r.value != null ? 0 : x.r && x.r.bubs ? 1 : 2);
+      rows.sort((a, b) => rank(a) - rank(b) || (rank(a) === 0 ? c.better(a.r.value, b.r.value) : 0) || a.t.id - b.t.id);
+      return el('table', { class: 'ct' },
+        el('caption', null, c.title, el('span', null, `Hole ${c.hole}`)),
+        el('tbody', null, rows.map(({ t, r }) => {
+          const lead = r && !r.bubs && r.value != null && r.value === best;
+          const res = !r ? el('span', { class: 'none' }, 'Not entered') : r.bubs ? el('span', { class: 'bubs' }, 'Not today bubs') : fmtContest(c.id, r.value);
+          return el('tr', { class: lead ? 'lead' : null }, el('th', { scope: 'row' }, t.name, lead ? el('span', { class: 'flag' }, 'Leader') : null), el('td', { class: 'r' }, res));
+        })));
+    }));
+  }
+
   function fullCardSheet() {
-    openSheet(() => (ev && ev.name) || 'Scorecard', () => ({ body: teams.length ? [el('p', { class: 'sub center', style: 'margin:-4px 0 10px' }, 'Swipe left or right to go back.'), nine(1, teams), nine(10, teams), totals(teams)] : el('p', null, 'No teams yet.') }), { swipe: true });
+    openSheet(() => (ev && ev.name) || 'Scorecard', () => ({ body: teams.length ? [el('p', { class: 'sub center', style: 'margin:-4px 0 10px' }, 'Swipe left or right to go back.'), contestsPanel(teams), nine(1, teams), nine(10, teams), totals(teams)] : el('p', null, 'No teams yet.') }), { swipe: true });
   }
   function teamCardSheet(teamId) {
     openSheet(() => { const t = teamById(teamId); return t ? t.name : 'Scorecard'; }, () => {
@@ -723,7 +774,7 @@ dialog.sheet.shim[open] { position: fixed; top: 0; left: 0; right: 0; z-index: 1
       return { body: [
         ren ? el('p', { style: 'margin:-6px 0 6px' }, ren) : null,
         el('p', { class: 'sub' }, playersOf(t).join(' and '), t.start_hole && t.start_hole !== 1 ? `. Starts on hole ${t.start_hole}.` : ''),
-        nine(1, [t]), nine(10, [t]), totals([t])
+        nine(1, [t]), nine(10, [t]), totals([t]), contestsPanel([t])
       ], foot: edit };
     }, { swipe: true });
   }
@@ -739,6 +790,48 @@ dialog.sheet.shim[open] { position: fixed; top: 0; left: 0; right: 0; z-index: 1
   function scoreSheet(teamId) {
     const start = teamById(teamId);
     let hole = start ? firstOpen(start) : 1;
+    const cd = { ft: '', inch: '', yds: '' };   // what's typed in the contest boxes, kept across live refreshes
+    let cBusy = false;
+    async function saveContest(t, id, value, bubs) {
+      const k = `${t.id}|${id}`, before = contests.get(k);
+      if (value == null && !bubs) contests.delete(k); else contests.set(k, { value: bubs ? null : value, bubs });
+      cBusy = true; sheetRender();
+      try { await rpc('tc_set_contest', { p_team: t.id, p_contest: id, p_value: value, p_bubs: bubs, ...auth() }); toast(bubs ? 'Not today bubs. Saved.' : value == null ? 'Cleared.' : 'Saved.'); cd.ft = cd.inch = cd.yds = ''; }
+      catch (e) {
+        if (before) contests.set(k, before); else contests.delete(k);
+        const m = String(e && e.message || '');
+        toast(/not your team/i.test(m) ? "This phone can't enter that for this team." : /scoring closed/i.test(m) ? 'Scoring is closed.' : /under 300|1 to 500/.test(m) ? m.charAt(0).toUpperCase() + m.slice(1) + '.' : "Couldn't save. Check your signal and try again.");
+      }
+      cBusy = false; sheetRender();
+    }
+    function contestBlock(t, c) {
+      const r = contestOf(t.id, c.id);
+      const now = !r ? 'Nothing entered yet.' : r.bubs ? ['Saved: ', el('b', null, 'Not today bubs')] : ['Saved: ', el('b', null, fmtContest(c.id, r.value))];
+      const num = (keyName, label, ph) => {
+        const i = el('input', { type: 'number', inputmode: 'numeric', pattern: '[0-9]*', min: '0', placeholder: ph, value: cd[keyName], 'aria-label': label, data: { keep: `c-${keyName}` } });
+        i.oninput = () => { cd[keyName] = i.value; };
+        return el('label', null, label, i);
+      };
+      const ins = c.id === 'ctp' ? el('div', { class: 'ins' }, num('ft', 'Feet', '0'), num('inch', 'Inches', '0')) : el('div', { class: 'ins one' }, num('yds', 'Yards', '280'));
+      const save = el('button', { type: 'button', class: 'btn', disabled: cBusy }, cBusy ? 'Saving...' : 'Save');
+      save.onclick = () => {
+        let v;
+        if (c.id === 'ctp') {
+          const f = parseInt(cd.ft || '0', 10), n = parseInt(cd.inch || '0', 10);
+          if (!(cd.ft || cd.inch) || isNaN(f) || isNaN(n) || f < 0 || n < 0 || n > 11) { toast('Enter feet, and inches from 0 to 11.'); return; }
+          v = f * 12 + n;
+        } else {
+          v = parseInt(cd.yds, 10);
+          if (!cd.yds || isNaN(v) || v < 1 || v > 500) { toast('Enter the drive in yards, 1 to 500.'); return; }
+        }
+        saveContest(t, c.id, v, false);
+      };
+      const bubs = el('button', { type: 'button', class: 'btn ghost', disabled: cBusy }, 'Not today bubs');
+      bubs.onclick = () => saveContest(t, c.id, null, true);
+      const clear = r ? el('button', { type: 'button', class: 'linkbtn' }, 'Clear') : null;
+      if (clear) clear.onclick = () => saveContest(t, c.id, null, false);
+      return el('section', { class: 'ctest' }, el('h3', null, `${c.title}, hole ${c.hole}`), el('p', { class: 'now' }, now, clear ? [' ', clear] : null), ins, el('div', { class: 'acts' }, save, bubs));
+    }
     openSheet(() => { const t = teamById(teamId); return t ? t.name : 'Keep score'; }, () => {
       const t = teamById(teamId);
       if (!t) return { body: el('p', null, 'That team is no longer in the field.') };
@@ -770,6 +863,7 @@ dialog.sheet.shim[open] { position: fixed; top: 0; left: 0; right: 0; z-index: 1
         el('div', { class: 'stepper' }, minus, el('output', { class: cur == null ? 'empty-v' : '', 'aria-live': 'polite' }, cur == null ? '-' : String(cur)), plus),
         el('p', { class: `rel${diff != null && diff < 0 ? ' under' : ''}` }, rel),
         el('p', { class: `savestate ${state[0]}` }, state[1], clear ? [' ', clear] : null),
+        CONTESTS.filter(c => c.hole === hole).map(c => contestBlock(t, c)),
         [1, 10].map(from => el('div', { class: 'holes' }, Array.from({ length: 9 }, (_, i) => from + i).map(h => {
           const s = strokesAt(t.id, h), kk = key(t.id, h);
           const b = el('button', { type: 'button', class: s == null ? '' : (failed.has(kk) || pending.has(kk) ? 'done wait' : 'done'), 'aria-current': h === hole ? 'true' : null, 'aria-label': `Hole ${h}${s == null ? '' : `, ${s}`}` }, String(h), el('i', null, s == null ? '\u00b7' : String(s)));
@@ -1017,7 +1111,7 @@ dialog.sheet.shim[open] { position: fixed; top: 0; left: 0; right: 0; z-index: 1
       if (!window.supabase || !window.supabase.createClient) return;
       const sb = window.supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
       const ch = sb.channel('tc-live');
-      for (const table of ['tc_scores', 'tc_teams', 'tc_event']) ch.on('postgres_changes', { event: '*', schema: 'public', table }, reloadSoon);
+      for (const table of ['tc_scores', 'tc_teams', 'tc_event', 'tc_contests']) ch.on('postgres_changes', { event: '*', schema: 'public', table }, reloadSoon);
       ch.subscribe(status => { const was = liveOK; liveOK = status === 'SUBSCRIBED'; if (was !== liveOK) renderHome(); });
     } catch (e) { console.warn('Live updates off, checking every few seconds instead', e); }
   }
