@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="tc-build" content="2026-12-19.4">
+<meta name="tc-build" content="2026-12-19.5">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0A1830">
 <title>Strikerdot Christmas Showdown: Live Leaderboard</title>
@@ -97,6 +97,9 @@ button { -webkit-tap-highlight-color: transparent; }
 .tv-ld.none { font-weight: 600; color: rgba(255, 255, 255, 0.5); }
 .tv-ldact { padding: 4px 12px 12px; }
 .tv-ldact .btn { min-height: 48px; }
+/* A team can show a line of text on the leaderboard in place of its score (score is still kept) */
+.tv-row.noted { grid-template-columns: 32px minmax(0, 1fr) 104px; }
+.tv-note { text-align: right; font: italic 700 12px/1.2 var(--body); color: var(--gold); }
 .tv-tick { display: flex; align-items: center; gap: 10px; padding: 7px 10px; background: #071226; border-top: 1px solid rgba(255, 255, 255, 0.12); font: 600 12px/1.25 var(--body); color: rgba(255, 255, 255, 0.85); }
 .tv-tick b { flex: none; padding: 4px 8px; background: #1C6FB0; color: #fff; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; font-size: 11px; }
 .tv-tick b.final { background: #fff; color: #0D2140; }
@@ -553,7 +556,7 @@ dialog.sheet.shim[open] { position: fixed; top: 0; left: 0; right: 0; z-index: 1
     try {
       const [evRows, teamRows, scoreRows, contestRows] = await Promise.all([
         api('tc_event?id=eq.1&select=*'),
-        api('tc_teams?select=id,name,players,start_hole&order=id'),
+        api('tc_teams?select=*&order=id'),
         apiAll('tc_scores?select=team_id,hole,strokes&order=team_id,hole'),
         api('tc_contests?select=team_id,contest,value,bubs').catch(() => null)
       ]);
@@ -687,6 +690,7 @@ dialog.sheet.shim[open] { position: fixed; top: 0; left: 0; right: 0; z-index: 1
         const t = x.team;
         const name = el('button', { type: 'button', class: 'tv-name', 'aria-label': `${t.name}, open scorecard` }, faces(t), el('span', null, el('b', null, t.name), el('small', null, playersOf(t).join(' and '))));
         name.onclick = () => teamCardSheet(t.id);
+        if (t.board_note) return el('li', { class: `tv-row noted${mine && mine.id === t.id ? ' mine' : ''}` }, el('span', { class: 'tv-pos' }, ''), name, el('span', { class: 'tv-note' }, t.board_note));
         return el('li', { class: `tv-row${mine && mine.id === t.id ? ' mine' : ''}` },
           el('span', { class: 'tv-pos' }, pos),
           name,
@@ -1213,7 +1217,7 @@ dialog.sheet.shim[open] { position: fixed; top: 0; left: 0; right: 0; z-index: 1
 
   /* ---------- Auto-update: when a new version of the site is published, phones reload themselves ---------- */
   // Bump BUILD and the tc-build meta tag together on every publish.
-  const BUILD = '2026-12-19.4';
+  const BUILD = '2026-12-19.5';
   let newerBuild = null, updateBusy = false;
   const sheetIsOpen = () => !!(sheet.open || sheet.hasAttribute('open'));
   const typing = () => { const a = document.activeElement; return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); };
