@@ -119,10 +119,13 @@ button { -webkit-tap-highlight-color: transparent; }
 .who-team { margin: 0 0 18px; }
 .who-team h3 { margin: 0 0 8px; font: 800 16px/1 var(--display); letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
 .who-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.who-row button { display: grid; justify-items: center; gap: 8px; padding: 14px 6px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); font: 700 16px/1.1 var(--body); cursor: pointer; }
+.who-row button { display: grid; justify-items: center; gap: 8px; padding: 14px 6px 12px; border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 12px; color: #fff; font: 700 16px/1.1 var(--body); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7); cursor: pointer;
+  /* Each player's flag behind their tile, washed dark so the face and name stay readable. */
+  background: linear-gradient(180deg, rgba(8, 20, 42, 0.38) 0%, rgba(8, 20, 42, 0.72) 100%), var(--flag, none) center / cover no-repeat, var(--surface); }
+.who-row button:active { transform: translateY(1px); }
 .who-row button:disabled { opacity: 0.42; cursor: default; }
-.who-row button:disabled .face img { filter: grayscale(1); }
-.who-row small { font-size: 12px; font-weight: 600; color: var(--muted); }
+.who-row button:disabled { filter: grayscale(1); }
+.who-row small { font-size: 12px; font-weight: 600; color: rgba(255, 255, 255, 0.85); }
 .confirm { display: grid; justify-items: center; gap: 12px; margin: 10px 0 18px; text-align: center; }
 .confirm p { margin: 0; font-size: 17px; line-height: 1.45; }
 .confirm b { font-weight: 800; }
@@ -261,6 +264,9 @@ button { -webkit-tap-highlight-color: transparent; }
   const HOLE_HCP = [15, 17, 1, 7, 13, 11, 5, 9, 3, 14, 8, 4, 16, 12, 18, 10, 2, 6];
   // Headshots are copied into this site; anyone without one gets an initials circle.
   const HEADSHOTS = { jack: 'jack.webp', chad: 'chad.webp', kyle: 'kyle-2.webp', cooper: 'cooper-2.webp', dane: 'dane.webp', bones: 'bones-2.webp', scotty: 'scotty.webp', spencer: 'spencer.webp' };
+  // Flag behind each player's "Who are you?" tile. Everyone is US except the names listed here.
+  const FLAGS = { scotty: 'ca' };
+  const flagOf = name => FLAGS[String(name || '').trim().split(/\s+/)[0].toLowerCase()] || 'us';
   const MIN_STROKES = 1, MAX_STROKES = 15;
   const SAVE_DELAY_MS = 500, POLL_MS = 15000;
 
@@ -687,7 +693,7 @@ button { -webkit-tap-highlight-color: transparent; }
         el('p', { class: 'sub' }, 'Tap your face. Your phone can then keep score for your team.'),
         teams.map(t => el('section', { class: 'who-team' }, el('h3', null, t.name), el('div', { class: 'who-row' }, playersOf(t).map(p => {
           const taken = claimed.has(ckey(t.id, p));
-          const b = el('button', { type: 'button', disabled: taken, 'aria-label': taken ? `${p}, already set up on another phone` : p }, face(p, 'lg'), p, taken ? el('small', null, 'Already set up') : null);
+          const b = el('button', { type: 'button', disabled: taken, style: `--flag: url(flags/${flagOf(p)}.svg)`, 'aria-label': taken ? `${p}, already set up on another phone` : p }, face(p, 'lg'), p, taken ? el('small', null, 'Already set up') : null);
           b.onclick = () => { picking = { team: t.id, player: p }; err = ''; sheetRender(); };
           return b;
         })))),
