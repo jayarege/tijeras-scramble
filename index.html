@@ -1,0 +1,680 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0A1830">
+<title>Tijeras Creek Scramble: Live Leaderboard</title>
+<style>
+:root {
+  color-scheme: dark;
+  --canvas: #0A1830;
+  --surface: #13294A;
+  --raised: #1A3560;
+  --ink: #F4F1E8;
+  --muted: #A9B6CC;
+  --line: #27406B;
+  --gold: #F2C230;
+  --blue: #1C6FB0;
+  --red: #F2A39A;
+  --green: #9BE0B4;
+  --display: "Avenir Next Condensed", "Arial Narrow", "Roboto Condensed", "Helvetica Neue", sans-serif;
+  --body: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { touch-action: manipulation; overflow-x: clip; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { margin: 0; background: var(--canvas); color: var(--ink); font: 400 16px/1.45 var(--body); font-variant-numeric: tabular-nums; }
+button { -webkit-tap-highlight-color: transparent; }
+.page { max-width: 640px; margin: 0 auto; padding: 0 16px calc(40px + env(safe-area-inset-bottom)); }
+.notice { margin: 16px 0 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); font-size: 15px; }
+.notice[hidden] { display: none; }
+
+/* Broadcast leaderboard */
+.tvlb { margin: 0 -16px; background: linear-gradient(180deg, #13305A 0%, #0D2140 100%); color: #fff; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); }
+.tv-head { display: flex; align-items: center; gap: 12px; padding: calc(14px + env(safe-area-inset-top)) 16px 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.18); }
+.tv-mark { flex: none; width: 36px; height: 36px; border-radius: 50%; background: #fff; display: grid; place-items: center; }
+.tv-mark svg { width: 22px; height: 22px; }
+.tv-title { margin: 0; font: 400 25px/1.05 Georgia, "Times New Roman", serif; color: #fff; }
+.tv-sub { margin: 5px 0 0; font: 700 11px/1.3 var(--body); letter-spacing: 0.1em; text-transform: uppercase; color: rgba(255, 255, 255, 0.85); }
+.tv-cols, .tv-row { display: grid; grid-template-columns: 34px minmax(0, 1fr) 46px 40px; align-items: center; }
+.tv-cols { padding: 8px 12px 4px 8px; font: 700 10px/1 var(--body); letter-spacing: 0.12em; text-transform: uppercase; color: rgba(255, 255, 255, 0.7); }
+.tv-cols span:first-child { grid-column: 1 / 3; padding-left: 4px; }
+.tv-c { text-align: right; }
+.tv-rows { margin: 0; padding: 2px 0 8px; list-style: none; }
+.tv-row { min-height: 54px; padding: 0 12px 0 8px; border-top: 1px solid rgba(255, 255, 255, 0.07); }
+.tv-row.mine { background: rgba(242, 194, 48, 0.12); box-shadow: inset 3px 0 0 var(--gold); }
+.tv-pos { align-self: stretch; display: flex; align-items: center; justify-content: flex-end; padding-right: 7px; border-right: 1.5px solid rgba(255, 255, 255, 0.55); font: 700 16px/1 var(--body); }
+.tv-name { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 7px 0 7px 9px; border: 0; background: none; color: #fff; text-align: left; cursor: pointer; }
+.tv-name b { display: block; font: 800 20px/1.05 var(--display); letter-spacing: 0.03em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tv-name small { display: block; margin-top: 3px; font: 500 12px/1.2 var(--body); color: rgba(255, 255, 255, 0.72); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tv-name > span:not(.tv-faces) { display: block; min-width: 0; }
+.tv-faces { display: flex; flex: none; }
+.tv-head-img { position: relative; flex: none; width: 38px; height: 38px; overflow: hidden; border-radius: 50%; background: radial-gradient(circle at 50% 35%, #2B5C96 0%, #17396A 70%); }
+/* Whole head inside the circle: the cutout is scaled down and dropped a little, and the ring sits on top of it. */
+.tv-head-img img { position: absolute; left: 50%; top: 14%; width: 92%; height: auto; transform: translateX(-50%); display: block; }
+.tv-head-img::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.55); z-index: 1; pointer-events: none; }
+.tv-head-img.ini { display: grid; place-items: center; color: #fff; font: 800 15px/1 var(--display); letter-spacing: 0.04em; text-transform: uppercase; }
+.tv-faces .tv-head-img + .tv-head-img { margin-left: -11px; }
+.teams .tv-faces { grid-row: 1 / 3; grid-column: 1; }
+.bigcard .tv-faces { justify-content: center; margin: 0 0 12px; }
+.bigcard .tv-head-img { width: 64px; height: 64px; }
+.bigcard .tv-head-img.ini { font-size: 24px; }
+.bigcard .tv-faces .tv-head-img + .tv-head-img { margin-left: -16px; }
+.tv-name:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+.tv-par { text-align: right; font: 700 18px/1 var(--body); }
+.tv-par.under { color: #FF8C7A; }
+.tv-thru { text-align: right; font: 800 16px/1 var(--body); color: var(--gold); }
+.tv-empty { padding: 22px 16px; color: rgba(255, 255, 255, 0.8); font-size: 15px; }
+.tv-tick { display: flex; align-items: center; gap: 10px; padding: 7px 10px; background: #071226; border-top: 1px solid rgba(255, 255, 255, 0.12); font: 700 11px/1.2 var(--body); letter-spacing: 0.08em; text-transform: uppercase; color: rgba(255, 255, 255, 0.85); }
+.tv-tick b { flex: none; padding: 4px 8px; background: var(--blue); color: #fff; }
+.tv-tick b.final { background: #fff; color: #0D2140; }
+.tv-tick b.off { background: #5A6B86; }
+
+.actions { display: grid; gap: 10px; margin: 18px 0 0; }
+.me-line { margin: 0; font-size: 14px; color: var(--muted); text-align: center; }
+.foot { margin: 28px 0 0; font-size: 12px; line-height: 1.5; color: var(--muted); text-align: center; }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 0 18px; border: 0; border-radius: 10px; background: var(--gold); color: #1A1300; font: 700 17px/1 var(--body); cursor: pointer; }
+.btn.ghost { background: var(--surface); color: var(--ink); border: 1px solid var(--line); }
+.btn.block { width: 100%; }
+.btn:disabled { opacity: 0.5; cursor: default; }
+.linkbtn { padding: 10px 4px; border: 0; background: none; color: var(--ink); font: 600 15px/1 var(--body); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.err { margin: 0 0 12px; color: var(--red); font-size: 14px; }
+.sub { margin: 0 0 14px; font-size: 14px; color: var(--muted); }
+.center { text-align: center; }
+
+/* Full-screen sheets */
+.sheet { width: 100vw; max-width: 640px; height: 100dvh; max-height: 100dvh; margin: 0 auto; padding: 0; border: 0; background: var(--canvas); color: var(--ink); overflow: auto; overscroll-behavior: contain; }
+.sheet::backdrop { background: rgba(3, 8, 18, 0.85); }
+.sh-in { display: flex; flex-direction: column; min-height: 100%; }
+.sh-top { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 8px; padding: calc(8px + env(safe-area-inset-top)) 12px 8px; background: var(--canvas); border-bottom: 1px solid var(--line); }
+.sh-top h2 { flex: 1; min-width: 0; margin: 0; font: 800 22px/1.05 var(--display); text-transform: uppercase; letter-spacing: 0.03em; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sh-top .sp { width: 60px; flex: none; }
+.sh-x { flex: none; width: 60px; min-height: 44px; border: 0; background: none; color: var(--ink); font: 600 17px/1 var(--body); text-align: left; cursor: pointer; }
+.sh-body { flex: 1; padding: 14px 16px 20px; }
+.sh-foot { position: sticky; bottom: 0; padding: 10px 16px calc(12px + env(safe-area-inset-bottom)); background: var(--canvas); border-top: 1px solid var(--line); }
+
+/* Team picker */
+.teams { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.teams button { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; width: 100%; min-height: 58px; padding: 9px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); text-align: left; cursor: pointer; }
+.teams button b { font: 800 19px/1.1 var(--display); letter-spacing: 0.03em; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.teams button b { grid-column: 2; }
+.teams button > span:not(.tv-faces) { grid-column: 2; font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.teams button em { grid-row: 1 / 3; grid-column: 3; font: 700 12px/1 var(--body); font-style: normal; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.teams button:disabled { opacity: 0.42; cursor: default; }
+.bigcard { margin: 8px 0 18px; padding: 22px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); text-align: center; }
+.bigcard b { display: block; font: 800 30px/1.05 var(--display); letter-spacing: 0.03em; text-transform: uppercase; }
+.bigcard > span:not(.tv-faces) { display: block; margin-top: 6px; color: var(--muted); }
+
+/* Keep score */
+.holebar { display: grid; grid-template-columns: 56px 1fr 56px; align-items: center; gap: 8px; margin: 4px 0 6px; }
+.holebar > button { height: 56px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); font: 400 26px/1 var(--body); cursor: pointer; }
+.hn { text-align: center; }
+.hn b { display: block; font: 800 50px/1 var(--display); letter-spacing: 0.02em; text-transform: uppercase; }
+.hn span { font-size: 16px; color: var(--muted); }
+.badge { display: inline-block; margin: 0 0 0 8px; padding: 3px 9px; border-radius: 999px; background: var(--blue); color: #fff; font: 700 12px/1.3 var(--body); letter-spacing: 0.06em; text-transform: uppercase; vertical-align: 2px; }
+.badge.alt { background: #7A4FB5; }
+.stepper { display: grid; grid-template-columns: 1fr 1.1fr 1fr; align-items: stretch; margin: 16px 0 6px; }
+.stepper button { height: 84px; border: 1px solid var(--line); background: var(--raised); color: var(--ink); font: 300 44px/1 var(--body); cursor: pointer; }
+.stepper button:first-child { border-radius: 16px 0 0 16px; }
+.stepper button:last-child { border-radius: 0 16px 16px 0; }
+.stepper button:active { background: var(--blue); }
+.stepper button:disabled { opacity: 0.4; }
+.stepper output { display: grid; place-items: center; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--surface); font: 800 56px/1 var(--display); }
+.stepper output.empty-v { color: var(--muted); font-size: 34px; }
+.rel { min-height: 22px; margin: 0 0 4px; text-align: center; font: 700 15px/1.4 var(--body); color: var(--muted); }
+.rel.under { color: #FF8C7A; }
+.savestate { min-height: 22px; margin: 0 0 14px; text-align: center; font-size: 13px; color: var(--muted); }
+.savestate.bad { color: var(--red); }
+.savestate.ok { color: var(--green); }
+.holes { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 4px; margin: 0 0 10px; }
+.holes button { display: grid; gap: 1px; min-height: 44px; padding: 3px 0; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--muted); font: 700 11px/1 var(--body); cursor: pointer; }
+.holes button i { font: 800 17px/1 var(--display); font-style: normal; color: var(--ink); }
+.holes button.done { background: #153A2A; border-color: #2C6A48; }
+.holes button.wait { border-color: var(--gold); }
+.holes button[aria-current="true"] { background: var(--ink); border-color: var(--ink); color: #13294A; }
+.holes button[aria-current="true"] i { color: #0A1830; }
+.tot { display: flex; justify-content: space-between; margin: 6px 2px 0; font-size: 14px; color: var(--muted); }
+.tot b { color: var(--ink); }
+
+/* Scorecard */
+.sc-h { display: flex; align-items: baseline; justify-content: space-between; margin: 18px 2px 6px; font: 800 17px/1 var(--display); letter-spacing: 0.05em; text-transform: uppercase; }
+.sc-h:first-child { margin-top: 2px; }
+.sc { width: 100%; table-layout: fixed; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; font-size: 14px; }
+.sc th, .sc td { padding: 8px 0; text-align: center; border-left: 1px solid var(--line); font-weight: 600; }
+.sc th:first-child, .sc td:first-child { width: 46px; border-left: 0; padding-left: 8px; text-align: left; font: 700 11px/1 var(--body); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.sc tr + tr th, .sc tr + tr td { border-top: 1px solid var(--line); }
+.sc .sum { width: 36px; background: var(--raised); font-weight: 800; }
+.sc tr.par td { color: var(--muted); }
+.sc tr.score td { font-weight: 800; font-size: 15px; }
+.sc td.under { color: #FF8C7A; }
+.sc td.over { color: #9FC4F5; }
+.sc-total { display: flex; justify-content: space-between; align-items: baseline; margin: 16px 2px 0; font-size: 15px; color: var(--muted); }
+.sc-total b { font: 800 26px/1 var(--display); color: var(--ink); }
+
+.resets { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--line); }
+.resets h3 { margin: 0 0 8px; font: 800 18px/1 var(--display); letter-spacing: 0.04em; text-transform: uppercase; }
+.resets ul { margin: 0; padding: 0; list-style: none; }
+.resets li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+
+.toast { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 2147483647; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100vw - 24px); padding: 12px 14px; border-radius: 10px; background: var(--ink); color: #13294A; font: 600 15px/1.3 var(--body); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4); }
+.toast[hidden] { display: none; }
+.toast button { flex: none; min-height: 36px; padding: 0 12px; border: 0; border-radius: 7px; background: #13294A; color: var(--ink); font: 700 14px/1 var(--body); cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="page">
+  <main id="home"><div class="tvlb"><div class="tv-head"><div><h1 class="tv-title">Loading the leaderboard</h1></div></div></div></main>
+  <p class="notice" id="notice" role="status" hidden></p>
+  <dialog id="sheet" class="sheet" aria-labelledby="sheettitle"><div class="sh-in" id="sheetin"></div></dialog>
+  <noscript><p class="notice">This page needs JavaScript turned on.</p></noscript>
+  <p class="foot">Scores update live. This is an unofficial leaderboard: the signed paper card is the official score.<br>Course data: OpenGolfAPI / OpenStreetMap contributors.</p>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.min.js" defer></script>
+<script>
+(() => {
+  'use strict';
+
+  /* ---------- Settings ---------- */
+  const SUPA_URL = 'https://hzzazclrpmyeastrleav.supabase.co';
+  const SUPA_KEY = 'sb_publishable_Yhx72kkGngP0LbCKqDXyRw_n8pDwUFE';   // publishable key: safe to ship in the page
+  const REST = SUPA_URL + '/rest/v1/';
+  const CLAIM_KEY = 'tc-claim', ADMIN_KEY = 'tc-admin', PENDING_KEY = 'tc-pending';
+  const DEFAULT_PARS = [5, 4, 4, 4, 3, 4, 3, 5, 4, 4, 5, 4, 5, 3, 4, 3, 4, 4];
+  const MIN_STROKES = 1, MAX_STROKES = 15;
+  const SAVE_DELAY_MS = 500, POLL_MS = 15000;
+
+  /* ---------- Small helpers (same shape as gerlachelor) ---------- */
+  const $ = id => document.getElementById(id);
+  function el(tag, attrs, ...kids) {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v == null || v === false) continue;
+      if (k === 'class') node.className = v;
+      else if (k === 'data') Object.assign(node.dataset, v);
+      else node.setAttribute(k, v === true ? '' : v);
+    }
+    for (const kid of kids.flat(Infinity)) if (kid != null && kid !== false) node.append(kid);
+    return node;
+  }
+  const put = (node, ...kids) => node.replaceChildren(...kids.flat(Infinity).filter(k => k != null && k !== false && k !== ''));
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* private mode: lasts this visit */ } },
+    del(k) { try { localStorage.removeItem(k); } catch (e) { /* ok */ } }
+  };
+  const newKey = () => Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, '0')).join('');
+
+  async function api(path, { method = 'GET', body } = {}) {
+    const headers = { apikey: SUPA_KEY, Authorization: `Bearer ${SUPA_KEY}` };
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    const r = await fetch(REST + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store' });
+    const t = await r.text();
+    if (!r.ok) { let msg = `HTTP ${r.status}`; try { msg = JSON.parse(t).message || msg; } catch (e) { /* keep status */ } const err = new Error(msg); err.status = r.status; throw err; }
+    return t ? JSON.parse(t) : null;
+  }
+  const rpc = (fn, body) => api('rpc/' + fn, { method: 'POST', body: body || {} });
+  // Supabase hands back at most 1000 rows a request; page through bigger tables.
+  async function apiAll(path) {
+    const out = [];
+    for (let off = 0; off < 20000; off += 1000) {
+      const rows = await api(`${path}${path.includes('?') ? '&' : '?'}limit=1000&offset=${off}`);
+      out.push(...rows);
+      if (rows.length < 1000) break;
+    }
+    return out;
+  }
+
+  let toastTimer = null;
+  function toast(msg, action) {
+    const box = $('toast');
+    put(box, el('span', null, msg), action ? el('button', { type: 'button' }, action.label) : null);
+    if (action) box.querySelector('button').onclick = () => { box.hidden = true; action.run(); };
+    box.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { box.hidden = true; }, action ? 9000 : 3500);
+  }
+
+  /* ---------- Sheets (full-screen dialogs) ---------- */
+  const sheet = $('sheet');
+  let sheetRender = null, sheetLocked = false;
+  function openSheet(title, render, { onClose } = {}) {
+    sheetRender = () => {
+      const keepScroll = sheet.scrollTop;
+      const parts = render();
+      sheetLocked = !!parts.locked;
+      put($('sheetin'),
+        el('div', { class: 'sh-top' }, sheetLocked ? el('span', { class: 'sp' }) : el('button', { type: 'button', class: 'sh-x', data: { close: '1' } }, 'Close'), el('h2', { id: 'sheettitle' }, typeof title === 'function' ? title() : title), el('span', { class: 'sp' })),
+        el('div', { class: 'sh-body' }, parts.body),
+        parts.foot ? el('div', { class: 'sh-foot' }, parts.foot) : null);
+      sheet.scrollTop = keepScroll;
+    };
+    sheet.onclose = () => { sheetRender = null; sheetLocked = false; if (onClose) onClose(); };
+    sheetRender();
+    if (!sheet.open) sheet.showModal();
+    sheet.scrollTop = 0;
+  }
+  const closeSheet = force => { if (sheet.open && (!sheetLocked || force === true)) sheet.close(); };
+  sheet.addEventListener('cancel', e => { if (sheetLocked) e.preventDefault(); });
+  sheet.addEventListener('click', e => { if (e.target === sheet || (e.target.closest && e.target.closest('[data-close]'))) closeSheet(); });
+
+  /* ---------- State ---------- */
+  let ev = null, teams = [], loaded = false, loadError = '';
+  const scores = new Map();     // "team|hole" -> strokes saved in the database
+  const pending = new Map();    // "team|hole" -> strokes (or null) waiting to save
+  const failed = new Set();
+  const saveTimers = new Map();
+  let claimed = new Set(), claimsLoaded = false;
+  let claim = null;             // { team, token }
+  let adminKey = store.get(ADMIN_KEY), isAdmin = false;
+  let liveOK = false;
+
+  try { claim = JSON.parse(store.get(CLAIM_KEY) || 'null'); } catch (e) { claim = null; }
+  if (claim && !(Number.isInteger(claim.team) && /^[0-9a-f]{64}$/.test(claim.token || ''))) claim = null;
+  try { for (const [k, v] of JSON.parse(store.get(PENDING_KEY) || '[]')) pending.set(k, v); } catch (e) { /* none */ }
+  const savePending = () => store.set(PENDING_KEY, JSON.stringify([...pending]));
+
+  const key = (teamId, hole) => `${teamId}|${hole}`;
+  const pars = () => (ev && Array.isArray(ev.pars) && ev.pars.length === 18 ? ev.pars : DEFAULT_PARS);
+  const isAlt = hole => !!(ev && Array.isArray(ev.format) ? ev.format[hole - 1] === 'alt' : hole >= 10);
+  const scoringOpen = () => !ev || ev.scoring_open !== false;
+  const teamById = id => teams.find(t => t.id === id) || null;
+  const myTeam = () => (claim ? teamById(claim.team) : null);
+  // Headshots are copied into this folder; anyone without one gets an initials circle.
+  const HEADSHOTS = { jack: 'jack.webp', chad: 'chad.webp', kyle: 'kyle-2.webp', cooper: 'cooper-2.webp', dane: 'dane.webp', bones: 'bones.webp' };
+  function face(name) {
+    const n = String(name || '').trim();
+    const file = HEADSHOTS[n.split(/\s+/)[0].toLowerCase()];
+    if (file) return el('span', { class: 'tv-head-img' }, el('img', { src: `headshots/${file}`, alt: '', loading: 'lazy', decoding: 'async' }));
+    return el('span', { class: 'tv-head-img ini' }, n.split(/\s+/).map(w => w[0] || '').join('').slice(0, 2));
+  }
+  const faces = t => el('span', { class: 'tv-faces', 'aria-hidden': 'true' }, (Array.isArray(t.players) ? t.players : []).slice(0, 4).map(face));
+  const playersOf = t => (Array.isArray(t.players) ? t.players.join(' / ') : '');
+  const strokesAt = (teamId, hole) => { const k = key(teamId, hole); return pending.has(k) ? pending.get(k) : (scores.has(k) ? scores.get(k) : null); };
+  const canEdit = t => !!t && (isAdmin || (scoringOpen() && claim && claim.team === t.id));
+  const auth = () => ({ p_token: (claim && claim.token) || '', p_admin: isAdmin ? adminKey : null });
+  const fmtPar = v => (v == null ? '-' : v === 0 ? 'E' : v > 0 ? `+${v}` : String(v));
+
+  /* ---------- Scoring (gross, one team score per hole) ---------- */
+  function teamLine(t) {
+    const p = pars();
+    let thru = 0, toPar = 0, out = 0, inn = 0, outN = 0, inN = 0;
+    for (let h = 1; h <= 18; h++) {
+      const s = strokesAt(t.id, h);
+      if (s == null) continue;
+      thru++; toPar += s - p[h - 1];
+      if (h <= 9) { out += s; outN++; } else { inn += s; inN++; }
+    }
+    return { team: t, thru, toPar: thru ? toPar : null, strokes: out + inn, out: outN ? out : null, in: inN ? inn : null };
+  }
+  // Positions with ties: same score to par shares a place (T2).
+  function ranked(list) {
+    const v = x => x.toPar;
+    const sorted = [...list].sort((a, b) => (v(a) == null) - (v(b) == null) || (v(a) ?? 0) - (v(b) ?? 0) || b.thru - a.thru || a.team.id - b.team.id);
+    return sorted.map(x => {
+      if (v(x) == null) return { x, pos: '' };
+      const better = sorted.filter(y => v(y) != null && v(y) < v(x)).length;
+      const tie = sorted.filter(y => v(y) === v(x)).length > 1;
+      return { x, pos: `${tie ? 'T' : ''}${better + 1}` };
+    });
+  }
+  // Holes in the order this team plays them (shotgun starts begin somewhere other than 1).
+  const holeOrder = t => Array.from({ length: 18 }, (_, i) => ((((t && t.start_hole) || 1) - 1 + i) % 18) + 1);
+  const firstOpen = t => holeOrder(t).find(h => strokesAt(t.id, h) == null) || holeOrder(t)[17];
+
+  /* ---------- Loading ---------- */
+  async function loadClaims() {
+    try { const rows = await rpc('tc_claimed_teams'); claimed = new Set((rows || []).map(r => (typeof r === 'object' && r ? r.tc_claimed_teams ?? r.team_id : r)).map(Number)); claimsLoaded = true; } catch (e) { /* keep last */ }
+    // Admin reset this team: forget the key so the scorer can claim again.
+    if (claimsLoaded && claim && !claimed.has(claim.team)) { claim = null; store.del(CLAIM_KEY); }
+  }
+  async function loadAll() {
+    try {
+      const [evRows, teamRows, scoreRows] = await Promise.all([
+        api('tc_event?id=eq.1&select=*'),
+        api('tc_teams?select=id,name,players,start_hole&order=id'),
+        apiAll('tc_scores?select=team_id,hole,strokes&order=team_id,hole')
+      ]);
+      ev = evRows[0] || null;
+      teams = teamRows;
+      scores.clear();
+      for (const s of scoreRows) scores.set(key(s.team_id, s.hole), s.strokes);
+      // A queued score the database already has is done.
+      for (const [k, v] of pending) if (!failed.has(k) && !saveTimers.has(k) && scores.get(k) === v) pending.delete(k);
+      loaded = true; loadError = '';
+    } catch (e) {
+      loadError = loaded ? '' : (e.status === 404 ? 'The scoreboard is not set up yet. Check back soon.' : "Couldn't load scores. Check your connection.");
+      if (!loaded) { render(); return false; }
+      return false;
+    }
+    await loadClaims();
+    render();
+    return true;
+  }
+  let reloadTimer = null;
+  const reloadSoon = () => { clearTimeout(reloadTimer); reloadTimer = setTimeout(loadAll, 250); };
+
+  /* ---------- Saving, with a queue for bad signal ---------- */
+  function setScore(t, hole, strokes) {
+    const k = key(t.id, hole);
+    pending.set(k, strokes); failed.delete(k); savePending();
+    clearTimeout(saveTimers.get(k));
+    saveTimers.set(k, setTimeout(() => flush(k), SAVE_DELAY_MS));
+    render();
+  }
+  async function flush(k) {
+    clearTimeout(saveTimers.get(k)); saveTimers.delete(k);
+    if (!pending.has(k)) return;
+    const sent = pending.get(k);
+    const [teamId, hole] = k.split('|').map(Number);
+    try {
+      await rpc('tc_set_score', { p_team: teamId, p_hole: hole, p_strokes: sent, ...auth() });
+      if (sent == null) scores.delete(k); else scores.set(k, sent);
+      failed.delete(k);
+      if (pending.get(k) === sent) pending.delete(k);   // unchanged while saving
+    } catch (e) {
+      const m = String(e && e.message || '');
+      if (/not your team/i.test(m)) { pending.delete(k); failed.delete(k); toast("This phone isn't the scorer for that team. Ask the organizer to reset it."); }
+      else if (/scoring closed/i.test(m)) { pending.delete(k); failed.delete(k); toast('Scoring is closed. That score was not saved.'); reloadSoon(); }
+      else { failed.add(k); toast("Couldn't save. It will retry when you have signal.", { label: 'Retry', run: retryAll }); }
+    }
+    savePending(); render();
+  }
+  function retryAll() { for (const k of [...pending.keys()]) if (!saveTimers.has(k)) flush(k); }
+  window.addEventListener('online', retryAll);
+
+  /* ---------- Render: leaderboard ---------- */
+  function fmtDate(iso) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || '');
+    if (!m) return '';
+    return new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+  }
+  const flagIcon = () => { const s = el('span', { class: 'tv-mark', 'aria-hidden': 'true' }); s.innerHTML = '<svg viewBox="0 0 24 24"><rect x="7" y="3" width="1.8" height="18" fill="#0D2140"/><path d="M8.8 4l10 3.6-10 3.6z" fill="#C8102E"/><ellipse cx="8" cy="21" rx="5.5" ry="1.4" fill="#2E7D4F"/></svg>'; return s; };
+
+  function renderHome() {
+    const home = $('home');
+    const notice = $('notice');
+    notice.hidden = !loadError; notice.textContent = loadError;
+    if (!loaded) return;
+    const rows = ranked(teams.map(teamLine));
+    const anyScore = rows.some(r => r.x.thru);
+    const final = !scoringOpen();
+    const sub = [ev && ev.course, fmtDate(ev && ev.play_date)].filter(Boolean).join(' \u00b7 ');
+    const board = el('div', { class: 'tvlb' },
+      el('div', { class: 'tv-head' }, flagIcon(), el('div', null, el('h1', { class: 'tv-title' }, (ev && ev.name) || 'Leaderboard'), sub ? el('p', { class: 'tv-sub' }, sub) : null)),
+      el('div', { class: 'tv-cols' }, el('span', null, 'Team'), el('span', { class: 'tv-c' }, 'Par'), el('span', { class: 'tv-c' }, 'Thru')),
+      teams.length ? el('ol', { class: 'tv-rows' }, rows.map(({ x, pos }) => {
+        const t = x.team;
+        const name = el('button', { type: 'button', class: 'tv-name', 'aria-label': `${t.name}, open scorecard` }, faces(t), el('span', null, el('b', null, t.name), el('small', null, playersOf(t))));
+        name.onclick = () => cardSheet(t.id);
+        return el('li', { class: `tv-row${claim && claim.team === t.id ? ' mine' : ''}` },
+          el('span', { class: 'tv-pos' }, pos),
+          name,
+          el('span', { class: `tv-par${x.toPar != null && x.toPar < 0 ? ' under' : ''}` }, fmtPar(x.toPar)),
+          el('span', { class: 'tv-thru' }, x.thru === 18 ? 'F' : x.thru ? String(x.thru) : '-'));
+      })) : el('p', { class: 'tv-empty' }, 'Teams will show up here once the field is entered.'),
+      el('div', { class: 'tv-tick' },
+        el('b', { class: final ? 'final' : (liveOK ? '' : 'off') }, final ? 'Final' : (liveOK ? 'Live' : 'Updating')),
+        el('span', null, final ? 'Scoring is closed' : (anyScore ? 'Front 9 scramble \u00b7 Back 9 alt shot \u00b7 Gross' : 'Front 9 scramble \u00b7 Back 9 alt shot \u00b7 Waiting for the first score'))));
+
+    const mine = myTeam();
+    const waiting = [...pending.keys()].length;
+    const actions = el('div', { class: 'actions' });
+    if (mine) {
+      const b = el('button', { type: 'button', class: 'btn block' }, final && !isAdmin ? `${mine.name}: see scorecard` : `Keep score: ${mine.name}`);
+      b.onclick = () => (canEdit(mine) ? scoreSheet(mine.id) : cardSheet(mine.id));
+      const who = el('button', { type: 'button', class: 'linkbtn' }, 'My link');
+      who.onclick = () => linkSheet(false);
+      actions.append(b, el('p', { class: 'me-line' }, `This phone keeps score for ${mine.name}. `, who));
+    } else if (!final && teams.length) {
+      const b = el('button', { type: 'button', class: 'btn block' }, 'Keep score for my team');
+      b.onclick = () => pickTeam();
+      actions.append(b, el('p', { class: 'me-line' }, 'One scorer per team. Everyone else can just watch here.'));
+    }
+    if (waiting) {
+      const r = el('button', { type: 'button', class: 'linkbtn' }, 'Retry now'); r.onclick = retryAll;
+      actions.append(el('p', { class: 'me-line', style: 'color:var(--gold)' }, `${waiting} ${waiting === 1 ? 'score' : 'scores'} waiting to save. `, r));
+    }
+    if (isAdmin) {
+      const a = el('button', { type: 'button', class: 'btn ghost block' }, 'Admin');
+      a.onclick = adminSheet;
+      actions.append(a);
+    }
+    put(home, board, actions);
+  }
+  function render() { renderHome(); if (sheetRender) sheetRender(); }
+
+  /* ---------- Scorecard (read only) ---------- */
+  function nineTable(t, from) {
+    const p = pars();
+    const holes = Array.from({ length: 9 }, (_, i) => from + i);
+    const vals = holes.map(h => strokesAt(t.id, h));
+    const done = vals.filter(v => v != null);
+    const label = from === 1 ? 'Out' : 'In';
+    return el('table', { class: 'sc' },
+      el('tr', null, el('th', null, 'Hole'), holes.map(h => el('th', null, String(h))), el('th', { class: 'sum' }, label)),
+      el('tr', { class: 'par' }, el('td', null, 'Par'), holes.map(h => el('td', null, String(p[h - 1]))), el('td', { class: 'sum' }, String(holes.reduce((a, h) => a + p[h - 1], 0)))),
+      el('tr', { class: 'score' }, el('td', null, 'Score'), holes.map((h, i) => el('td', { class: vals[i] == null ? '' : vals[i] < p[h - 1] ? 'under' : vals[i] > p[h - 1] ? 'over' : '' }, vals[i] == null ? '' : String(vals[i]))), el('td', { class: 'sum' }, done.length ? String(done.reduce((a, v) => a + v, 0)) : '')));
+  }
+  function cardSheet(teamId) {
+    openSheet(() => { const t = teamById(teamId); return t ? t.name : 'Scorecard'; }, () => {
+      const t = teamById(teamId);
+      if (!t) return { body: el('p', null, 'That team is no longer in the field.') };
+      const x = teamLine(t);
+      const edit = canEdit(t) ? el('button', { type: 'button', class: 'btn block' }, isAdmin && !(claim && claim.team === t.id) ? 'Fix scores (admin)' : 'Keep score') : null;
+      if (edit) edit.onclick = () => scoreSheet(t.id);
+      return { body: [
+        el('p', { class: 'sub' }, playersOf(t), t.start_hole && t.start_hole !== 1 ? ` \u00b7 starts on hole ${t.start_hole}` : ''),
+        el('div', { class: 'sc-h' }, el('span', null, 'Front 9'), el('span', { class: 'badge' }, 'Scramble')), nineTable(t, 1),
+        el('div', { class: 'sc-h' }, el('span', null, 'Back 9'), el('span', { class: 'badge alt' }, 'Alt shot')), nineTable(t, 10),
+        el('div', { class: 'sc-total' }, el('span', null, x.thru === 18 ? 'Final' : x.thru ? `Thru ${x.thru}` : 'Not started'), el('span', null, 'Total ', el('b', null, x.thru ? String(x.strokes) : '-'), x.thru ? ` (${fmtPar(x.toPar)})` : ''))
+      ], foot: edit };
+    });
+  }
+
+  /* ---------- Keep score ---------- */
+  function scoreSheet(teamId) {
+    const start = teamById(teamId);
+    let hole = start ? firstOpen(start) : 1;
+    openSheet(() => { const t = teamById(teamId); return t ? t.name : 'Keep score'; }, () => {
+      const t = teamById(teamId);
+      if (!t) return { body: el('p', null, 'That team is no longer in the field.') };
+      if (!canEdit(t)) return { body: [el('p', null, scoringOpen() ? "This phone isn't the scorer for this team." : 'Scoring is closed. Final scores are on the leaderboard.')], foot: el('button', { type: 'button', class: 'btn block', data: { close: '1' } }, 'Done') };
+      const p = pars(), par = p[hole - 1], cur = strokesAt(t.id, hole), k = key(t.id, hole);
+      const order = holeOrder(t), idx = order.indexOf(hole);
+      const go = h => { hole = h; sheetRender(); };
+      const prev = el('button', { type: 'button', 'aria-label': 'Previous hole' }, '\u2039'); prev.onclick = () => go(order[(idx + 17) % 18]);
+      const next = el('button', { type: 'button', 'aria-label': 'Next hole' }, '\u203a'); next.onclick = () => go(order[(idx + 1) % 18]);
+      const minus = el('button', { type: 'button', 'aria-label': 'One fewer stroke', disabled: cur != null && cur <= MIN_STROKES }, '\u2212');
+      const plus = el('button', { type: 'button', 'aria-label': 'One more stroke', disabled: cur != null && cur >= MAX_STROKES }, '+');
+      minus.onclick = () => setScore(t, hole, cur == null ? par : Math.max(MIN_STROKES, cur - 1));
+      plus.onclick = () => setScore(t, hole, cur == null ? par : Math.min(MAX_STROKES, cur + 1));
+      const diff = cur == null ? null : cur - par;
+      const names = { '-3': 'Albatross', '-2': 'Eagle', '-1': 'Birdie', '0': 'Par', '1': 'Bogey', '2': 'Double bogey' };
+      const rel = cur == null ? 'Tap + or \u2212 to start at par' : (cur === 1 && par > 1 ? 'Hole in one' : names[String(diff)] || `${fmtPar(diff)}`);
+      const state = failed.has(k) ? ['bad', 'Not saved yet. It will retry when you have signal.'] : pending.has(k) ? ['', 'Saving...'] : cur != null ? ['ok', 'Saved'] : ['', ''];
+      const clear = cur != null ? el('button', { type: 'button', class: 'linkbtn' }, 'Clear this hole') : null;
+      if (clear) clear.onclick = () => setScore(t, hole, null);
+      const x = teamLine(t);
+      const nextOpen = order.slice(idx + 1).concat(order.slice(0, idx)).find(h => strokesAt(t.id, h) == null);
+      const foot = el('button', { type: 'button', class: 'btn block', disabled: cur == null }, nextOpen ? `Next: hole ${nextOpen}` : 'Done, see scorecard');
+      foot.onclick = () => { if (nextOpen) go(nextOpen); else cardSheet(t.id); };
+      return { body: [
+        el('div', { class: 'holebar' }, prev, el('div', { class: 'hn' }, el('b', null, `Hole ${hole}`), el('span', null, `Par ${par}`), el('span', { class: `badge${isAlt(hole) ? ' alt' : ''}` }, isAlt(hole) ? 'Alt shot' : 'Scramble')), next),
+        el('div', { class: 'stepper' }, minus, el('output', { class: cur == null ? 'empty-v' : '', 'aria-live': 'polite' }, cur == null ? '-' : String(cur)), plus),
+        el('p', { class: `rel${diff != null && diff < 0 ? ' under' : ''}` }, rel),
+        el('p', { class: `savestate ${state[0]}` }, state[1], clear ? [' ', clear] : null),
+        [1, 10].map(from => el('div', { class: 'holes' }, Array.from({ length: 9 }, (_, i) => from + i).map(h => {
+          const s = strokesAt(t.id, h), kk = key(t.id, h);
+          const b = el('button', { type: 'button', class: s == null ? '' : (failed.has(kk) || pending.has(kk) ? 'done wait' : 'done'), 'aria-current': h === hole ? 'true' : null, 'aria-label': `Hole ${h}${s == null ? '' : `, ${s}`}` }, String(h), el('i', null, s == null ? '\u00b7' : String(s)));
+          b.onclick = () => go(h);
+          return b;
+        }))),
+        el('div', { class: 'tot' }, el('span', null, 'Out ', el('b', null, x.out == null ? '-' : String(x.out)), ' \u00b7 In ', el('b', null, x.in == null ? '-' : String(x.in))), el('span', null, x.thru ? ['Total ', el('b', null, String(x.strokes)), ` (${fmtPar(x.toPar)}) thru ${x.thru}`] : 'No holes yet'))
+      ], foot };
+    });
+  }
+
+  /* ---------- Which team are you? ---------- */
+  function pickTeam() {
+    let picking = null, busy = false, err = '';
+    loadClaims().then(() => { if (sheetRender) sheetRender(); });
+    openSheet(() => (picking ? 'Is this you?' : 'Which team are you?'), () => {
+      if (picking) {
+        const t = teamById(picking);
+        const save = el('button', { type: 'button', class: 'btn block', disabled: busy }, busy ? 'Saving...' : `Yes, I'm scoring for ${t.name}`);
+        save.onclick = async () => {
+          busy = true; err = ''; sheetRender();
+          const token = newKey();
+          let res;
+          try { res = await rpc('tc_claim_team', { p_team: t.id, p_token: token }); }
+          catch (e) { err = "Couldn't save that. Check your connection and try again."; busy = false; sheetRender(); return; }
+          if (res !== 'claimed' && res !== 'yours') { claimed.add(t.id); err = `${t.name} already has a scorer on another phone. If that's wrong, ask the organizer to reset it.`; picking = null; busy = false; sheetRender(); return; }
+          claim = { team: t.id, token }; store.set(CLAIM_KEY, JSON.stringify(claim)); claimed.add(t.id);
+          closeSheet(true); renderHome();
+          setTimeout(() => linkSheet(true, () => scoreSheet(t.id)), 150);
+        };
+        const back = el('button', { type: 'button', class: 'linkbtn', disabled: busy }, 'Not my team, pick again'); back.onclick = () => { picking = null; sheetRender(); };
+        return { body: [err ? el('p', { class: 'err' }, err) : null, el('div', { class: 'bigcard' }, faces(t), el('b', null, t.name), el('span', null, playersOf(t))),
+          el('p', { class: 'sub center' }, 'Saving makes this phone the only one that can enter scores for this team.'), el('p', { class: 'center', style: 'margin:0' }, back)], foot: save };
+      }
+      return { body: [err ? el('p', { class: 'err' }, err) : null, el('p', { class: 'sub' }, 'Tap your team. One phone per team keeps score.'),
+        el('ul', { class: 'teams' }, teams.map(t => {
+          const taken = claimed.has(t.id);
+          const b = el('button', { type: 'button', disabled: taken, 'aria-label': taken ? `${t.name}, already has a scorer` : t.name }, faces(t), el('b', null, t.name), el('em', null, taken ? 'Taken' : (t.start_hole && t.start_hole !== 1 ? `Hole ${t.start_hole}` : '')), el('span', null, playersOf(t)));
+          b.onclick = () => { picking = t.id; err = ''; sheetRender(); };
+          return el('li', null, b);
+        }))] };
+    });
+  }
+
+  // Personal link: puts this scorer's key back on a phone that forgot it.
+  const myLink = () => (claim ? `${location.origin}${location.pathname}#team=${claim.team}.${claim.token}` : '');
+  function linkSheet(fresh, then) {
+    if (!claim) return;
+    const t = myTeam();
+    openSheet(fresh ? "You're the scorer" : 'Your link', () => {
+      const share = el('button', { type: 'button', class: 'btn block' }, 'Text my link to myself');
+      share.onclick = async () => {
+        const url = myLink();
+        try {
+          if (navigator.share) await navigator.share({ title: 'My scoring link', text: `My scoring link${t ? ` for ${t.name}` : ''}. Open it if the site ever forgets my team:`, url });
+          else { await navigator.clipboard.writeText(url); toast('Link copied. Paste it in a text to yourself.'); }
+        } catch (e) { /* closed the share sheet */ }
+      };
+      const copy = el('button', { type: 'button', class: 'linkbtn' }, 'Copy link instead');
+      copy.onclick = async () => { try { await navigator.clipboard.writeText(myLink()); toast('Link copied.'); } catch (e) { toast("Couldn't copy. Use Text my link to myself."); } };
+      const done = el('button', { type: 'button', class: 'linkbtn', data: { close: '1' } }, fresh ? 'Skip, start scoring' : 'Done');
+      return { body: [el('div', { class: 'bigcard' }, t ? faces(t) : null, el('b', null, t ? t.name : 'Your team'), el('span', null, t ? playersOf(t) : '')),
+        el('p', { class: 'center' }, "Save your personal link. If this phone forgets your team, open the link and you're back in."),
+        el('p', { class: 'sub center' }, "Don't add this site to your home screen: that copy won't know your team. Keep the link to yourself."),
+        el('p', { class: 'center', style: 'margin:8px 0 0' }, copy), el('p', { class: 'center', style: 'margin:4px 0 0' }, done)], foot: share };
+    }, { onClose: () => { if (then) then(); } });
+  }
+  async function restoreFromLink(raw) {
+    const dot = raw.lastIndexOf('.');
+    const team = Number(raw.slice(0, dot)), token = raw.slice(dot + 1);
+    history.replaceState(null, '', location.pathname + location.search);
+    if (!Number.isInteger(team) || !/^[0-9a-f]{64}$/.test(token)) { toast("That link doesn't look right."); return; }
+    try {
+      const res = await rpc('tc_claim_team', { p_team: team, p_token: token });
+      if (res === 'yours' || res === 'claimed') {
+        claim = { team, token }; store.set(CLAIM_KEY, JSON.stringify(claim)); claimed.add(team);
+        if (sheet.open) closeSheet(true);
+        render(); const t = teamById(team); toast(t ? `Welcome back. This phone scores for ${t.name}.` : 'Welcome back.');
+      } else toast('That link is out of date. Ask the organizer to reset your team.');
+    } catch (e) { toast("Couldn't restore your team. Check your connection and open the link again."); }
+  }
+
+  /* ---------- Admin ---------- */
+  async function checkAdmin() {
+    if (!adminKey) { isAdmin = false; return; }
+    try { isAdmin = (await rpc('tc_is_admin', { p_admin: adminKey })) === true; } catch (e) { /* keep last answer */ }
+    render();
+  }
+  function adminSheet() {
+    let busy = false, err = '';
+    loadClaims().then(() => { if (sheetRender) sheetRender(); });
+    openSheet('Admin', () => {
+      if (!isAdmin) {
+        const go = el('button', { type: 'button', class: 'btn block', disabled: busy }, busy ? 'Setting up...' : 'Make this phone the admin');
+        go.onclick = async () => {
+          busy = true; err = ''; sheetRender();
+          const k = newKey();
+          try {
+            const ok = await rpc('tc_claim_admin', { p_token: k });
+            if (ok === true) { adminKey = k; isAdmin = true; store.set(ADMIN_KEY, k); busy = false; render(); toast('This phone is the admin.'); return; }
+            err = 'An admin phone is already set up. To move it, clear the tc_admin table in Supabase and try again.';
+          } catch (e) { err = `Couldn't set it up (${e.message}). Try again.`; }
+          busy = false; sheetRender();
+        };
+        return { body: [err ? el('p', { class: 'err' }, err) : null, el('p', null, 'This makes this phone the admin: it can fix any score, free up a team whose scorer switched phones, and close scoring. Only one phone can be the admin, so do this on your own phone before you share the link.')], foot: go };
+      }
+      const open = scoringOpen();
+      const toggle = el('button', { type: 'button', class: `btn block${open ? '' : ' ghost'}`, disabled: busy }, busy ? 'Saving...' : open ? 'Close scoring' : 'Reopen scoring');
+      toggle.onclick = async () => {
+        if (open && !confirm('Close scoring? Teams can no longer change scores. The leaderboard stays up, and you can reopen it.')) return;
+        busy = true; err = ''; sheetRender();
+        try { await rpc('tc_set_scoring', { p_open: !open, p_admin: adminKey }); if (ev) ev.scoring_open = !open; toast(open ? 'Scoring closed.' : 'Scoring reopened.'); reloadSoon(); }
+        catch (e) { err = "Couldn't change it. Check your connection."; }
+        busy = false; render();
+      };
+      const taken = teams.filter(t => claimed.has(t.id));
+      return { body: [err ? el('p', { class: 'err' }, err) : null,
+        el('p', null, 'This phone is the admin. Scoring is ', el('b', null, open ? 'open' : 'closed'), '.'),
+        el('p', { class: 'sub' }, 'To fix a score, tap that team on the leaderboard, then Fix scores.'),
+        el('div', { class: 'resets' }, el('h3', null, "Reset a team's phone"),
+          taken.length ? el('ul', null, taken.map(t => {
+            const b = el('button', { type: 'button', class: 'linkbtn' }, 'Reset');
+            b.onclick = async () => {
+              if (!confirm(`Reset ${t.name}? Their phone loses the team and anyone can claim it again. Scores stay.`)) return;
+              try { await rpc('tc_reset_team', { p_team: t.id, p_admin: adminKey }); claimed.delete(t.id); if (claim && claim.team === t.id) { claim = null; store.del(CLAIM_KEY); } toast(`${t.name} reset.`); render(); }
+              catch (e) { toast("Couldn't reset it."); }
+            };
+            return el('li', null, el('span', null, t.name), b);
+          })) : el('p', { class: 'sub' }, 'No team has a scorer yet.'))], foot: toggle };
+    });
+  }
+
+  /* ---------- Links in the address bar ---------- */
+  function handleHash() {
+    const h = location.hash;
+    if (h.startsWith('#team=')) restoreFromLink(h.slice(6));
+    else if (h === '#admin') { history.replaceState(null, '', location.pathname + location.search); checkAdmin().then(adminSheet); }
+  }
+  window.addEventListener('hashchange', handleHash);
+
+  /* ---------- Live updates, with a backup check ---------- */
+  function startLive() {
+    try {
+      if (!window.supabase || !window.supabase.createClient) return;
+      const sb = window.supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+      const ch = sb.channel('tc-live');
+      for (const table of ['tc_scores', 'tc_teams', 'tc_event']) ch.on('postgres_changes', { event: '*', schema: 'public', table }, reloadSoon);
+      ch.subscribe(status => { const was = liveOK; liveOK = status === 'SUBSCRIBED'; if (was !== liveOK) renderHome(); });
+    } catch (e) { console.warn('Live updates off, checking every few seconds instead', e); }
+  }
+  let ticks = 0;
+  setInterval(() => {
+    if (document.visibilityState !== 'visible') return;
+    ticks++;
+    if (!liveOK || ticks % 4 === 0) loadAll();          // every 15s without live updates, every minute with them
+    if (pending.size && navigator.onLine !== false) retryAll();
+  }, POLL_MS);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { loadAll(); retryAll(); } });
+
+  /* ---------- Go ---------- */
+  (async () => {
+    await loadAll();
+    await checkAdmin();
+    handleHash();
+    retryAll();
+    if (document.readyState === 'complete') startLive(); else window.addEventListener('load', startLive);
+  })();
+})();
+</script>
+</body>
+</html>
