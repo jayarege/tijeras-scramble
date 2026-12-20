@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="tc-build" content="2026-12-19.9">
+<meta name="tc-build" content="2026-12-19.10">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0A1830">
 <title>Strikerdot Christmas Showdown: Live Leaderboard</title>
@@ -129,11 +129,6 @@ button { -webkit-tap-highlight-color: transparent; }
 @keyframes boomBit { 0% { transform: translateY(0) rotate(0deg); opacity: 1; } 100% { transform: translateY(-300px) rotate(260deg); opacity: 0; } }
 @keyframes boomText { from { transform: scale(0.2) rotate(-6deg); opacity: 0; } to { transform: rotate(-3deg); opacity: 1; } }
 @keyframes boomHint { from { opacity: 0; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) {
-  .boom *, .boom { animation: none !important; }
-  .boom-burst, .boom-bit, .boom-spark { display: none; }
-  .boom-text { transform: rotate(-3deg); }
-}
 /* Bombs raining over Scotty's team scorecard */
 .rain { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 50; overflow: hidden; pointer-events: none; }
 .rain-b { position: absolute; top: 0; will-change: transform; }
@@ -367,6 +362,23 @@ dialog.sheet.shim[open] { position: fixed; top: 0; left: 0; right: 0; z-index: 1
   .tv-mark { width: 49px; height: 58px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+/* The bombs are the point: they still fall and explode with Reduce Motion on. */
+@media (prefers-reduced-motion: reduce) {
+  .boom-flash { animation: boomFlash 0.55s ease-out 2.3s both !important; }
+  .boom-burst { animation: boomBurst 0.5s cubic-bezier(0.2, 1.5, 0.4, 1) 2.3s both !important; }
+  .boom-drop { animation: boomDrop 0.5s cubic-bezier(0.3, 1.35, 0.5, 1) both !important; }
+  .boom-shake { animation: boomShake 1.8s linear 0.5s both !important; }
+  .boom-body { animation: boomGone 0.3s ease-out 2.3s both !important; }
+  .boom-hot { animation: boomHot 0.28s ease-in-out 0.5s 6 alternate both !important; }
+  .boom-spark { animation: boomSpark 0.11s linear infinite alternate !important; }
+  .boom-face { animation: boomFace 0.5s cubic-bezier(0.2, 1.5, 0.4, 1) 2.3s both !important; }
+  .boom-bit i { animation: boomBit 0.9s cubic-bezier(0.16, 1, 0.3, 1) 2.3s both !important; }
+  .boom-text { animation: boomText 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) 2.45s both !important; }
+  .boom-hint { animation: boomHint 0.4s ease-out 3.3s both !important; }
+  .rain-b.pop .rain-body { animation: rainGone 0.22s ease-out both !important; }
+  .rain-b.pop .rain-burst { animation: rainBurst 0.65s cubic-bezier(0.16, 1, 0.3, 1) both !important; }
+  .rain-b.pop > img { animation: rainFace 0.65s cubic-bezier(0.16, 1, 0.3, 1) both !important; }
+}
 </style>
 </head>
 <body>
@@ -939,7 +951,9 @@ dialog.sheet.shim[open] { position: fixed; top: 0; left: 0; right: 0; z-index: 1
       let dropped = false;
       const drop = () => {
         if (dropped) return; dropped = true;
-        b.style.webkitTransition = b.style.transition = `transform ${dur.toFixed(2)}s cubic-bezier(0.45, 0, 0.9, 0.55)`;
+        const tr = `transform ${dur.toFixed(2)}s cubic-bezier(0.45, 0, 0.9, 0.55)`;
+        b.style.webkitTransition = b.style.transition = tr;
+        try { b.style.setProperty('transition', tr, 'important'); } catch (e) {}   // beats the Reduce Motion rule
         b.style.webkitTransform = b.style.transform = `translateY(${Math.round(y)}px) rotate(${rot}deg)`;
       };
       raf(() => raf(drop));
@@ -1316,7 +1330,7 @@ dialog.sheet.shim[open] { position: fixed; top: 0; left: 0; right: 0; z-index: 1
 
   /* ---------- Auto-update: when a new version of the site is published, phones reload themselves ---------- */
   // Bump BUILD and the tc-build meta tag together on every publish.
-  const BUILD = '2026-12-19.9';
+  const BUILD = '2026-12-19.10';
   let newerBuild = null, updateBusy = false;
   const sheetIsOpen = () => !!(sheet.open || sheet.hasAttribute('open'));
   const typing = () => { const a = document.activeElement; return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); };
