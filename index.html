@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="tc-build" content="2026-12-19.5">
+<meta name="tc-build" content="2026-12-19.6">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0A1830">
 <title>Strikerdot Christmas Showdown: Live Leaderboard</title>
@@ -100,6 +100,40 @@ button { -webkit-tap-highlight-color: transparent; }
 /* A team can show a line of text on the leaderboard in place of its score (score is still kept) */
 .tv-row.noted { grid-template-columns: 32px minmax(0, 1fr) 104px; }
 .tv-note { text-align: right; font: italic 700 12px/1.2 var(--body); color: var(--gold); }
+/* "Scoot blew it!!" bomb, shown once per phone when the site opens */
+.boom { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 3000; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 12px; border: 0; background: #071226; overflow: hidden; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.boom-flash { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: #fff; opacity: 0; pointer-events: none; animation: boomFlash 0.55s ease-out 2.3s both; }
+.boom-stage { position: relative; flex: none; width: 240px; height: 280px; }
+.boom-burst { position: absolute; left: 50%; top: 170px; width: 460px; height: 460px; margin: -230px 0 0 -230px; animation: boomBurst 0.5s cubic-bezier(0.2, 1.5, 0.4, 1) 2.3s both; }
+.boom-drop, .boom-shake, .boom-body { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+.boom-drop { animation: boomDrop 0.5s cubic-bezier(0.3, 1.35, 0.5, 1) both; }
+.boom-shake { transform-origin: 50% 61%; animation: boomShake 1.8s linear 0.5s both; }
+.boom-body { transform-origin: 50% 61%; animation: boomGone 0.3s ease-out 2.3s both; }
+.boom-hot { opacity: 0; animation: boomHot 0.28s ease-in-out 0.5s 6 alternate both; }
+.boom-spark { transform-origin: 196px 34px; animation: boomSpark 0.11s linear infinite alternate; }
+.boom-face { position: absolute; left: 58px; top: 108px; width: 124px; height: 124px; border-radius: 50%; border: 4px solid #F2C230; background: #13305A; object-fit: cover; animation: boomFace 0.5s cubic-bezier(0.2, 1.5, 0.4, 1) 2.3s both; }
+.boom-bit { position: absolute; left: 50%; top: 170px; width: 0; height: 0; }
+.boom-bit i { position: absolute; left: -5px; top: -5px; width: 10px; height: 10px; border-radius: 2px; background: #F2C230; opacity: 0; animation: boomBit 0.9s cubic-bezier(0.16, 1, 0.3, 1) 2.3s both; }
+.boom-bit:nth-child(odd) i { background: #FF6A3D; }
+.boom-text { position: relative; z-index: 2; margin: 26px 0 0; padding: 10px 16px 8px; border: 3px solid #F2C230; border-radius: 6px; background: #071226; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); font: 800 10vw/1 var(--display); letter-spacing: 0.03em; text-transform: uppercase; white-space: nowrap; color: #fff; animation: boomText 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) 2.45s both; }
+.boom-hint { position: relative; z-index: 2; margin: 16px 0 0; padding: 7px 12px; border-radius: 999px; background: rgba(7, 18, 38, 0.85); font: 600 13px/1 var(--body); color: rgba(255, 255, 255, 0.85); animation: boomHint 0.4s ease-out 3.3s both; }
+@media (min-width: 440px) { .boom-text { font-size: 44px; } }
+@keyframes boomDrop { from { transform: translateY(-130%) rotate(-25deg); } to { transform: none; } }
+@keyframes boomShake { 0%, 100% { transform: none; } 6% { transform: rotate(-2deg); } 12% { transform: rotate(2deg); } 20% { transform: rotate(-3deg); } 28% { transform: rotate(3deg); } 36% { transform: rotate(-4deg) translateX(-2px); } 44% { transform: rotate(4deg) translateX(2px); } 52% { transform: rotate(-5deg) translateX(-3px); } 60% { transform: rotate(5deg) translateX(3px); } 68% { transform: rotate(-7deg) translateX(-4px); } 76% { transform: rotate(7deg) translateX(4px); } 84% { transform: rotate(-8deg) translateX(-5px) scale(1.04); } 92% { transform: rotate(8deg) translateX(5px) scale(1.08); } }
+@keyframes boomHot { from { opacity: 0; } to { opacity: 0.45; } }
+@keyframes boomSpark { from { transform: scale(0.7) rotate(0deg); opacity: 0.8; } to { transform: scale(1.25) rotate(40deg); opacity: 1; } }
+@keyframes boomGone { from { transform: none; opacity: 1; } to { transform: scale(2.2); opacity: 0; } }
+@keyframes boomFlash { 0% { opacity: 0; } 15% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes boomBurst { from { transform: scale(0) rotate(-30deg); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes boomFace { from { transform: none; } to { transform: scale(1.3) rotate(-8deg); } }
+@keyframes boomBit { 0% { transform: translateY(0) rotate(0deg); opacity: 1; } 100% { transform: translateY(-300px) rotate(260deg); opacity: 0; } }
+@keyframes boomText { from { transform: scale(0.2) rotate(-6deg); opacity: 0; } to { transform: rotate(-3deg); opacity: 1; } }
+@keyframes boomHint { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .boom *, .boom { animation: none !important; }
+  .boom-burst, .boom-bit, .boom-spark { display: none; }
+  .boom-text { transform: rotate(-3deg); }
+}
 .tv-tick { display: flex; align-items: center; gap: 10px; padding: 7px 10px; background: #071226; border-top: 1px solid rgba(255, 255, 255, 0.12); font: 600 12px/1.25 var(--body); color: rgba(255, 255, 255, 0.85); }
 .tv-tick b { flex: none; padding: 4px 8px; background: #1C6FB0; color: #fff; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; font-size: 11px; }
 .tv-tick b.final { background: #fff; color: #0D2140; }
@@ -1217,7 +1251,7 @@ dialog.sheet.shim[open] { position: fixed; top: 0; left: 0; right: 0; z-index: 1
 
   /* ---------- Auto-update: when a new version of the site is published, phones reload themselves ---------- */
   // Bump BUILD and the tc-build meta tag together on every publish.
-  const BUILD = '2026-12-19.5';
+  const BUILD = '2026-12-19.6';
   let newerBuild = null, updateBusy = false;
   const sheetIsOpen = () => !!(sheet.open || sheet.hasAttribute('open'));
   const typing = () => { const a = document.activeElement; return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); };
@@ -1248,9 +1282,41 @@ dialog.sheet.shim[open] { position: fixed; top: 0; left: 0; right: 0; z-index: 1
     setTimeout(() => toast('Site updated.'), 600);
   }
 
+  /* ---------- "Scoot blew it!!" (once per phone; add #boom to the link to replay) ---------- */
+  const BOOM_KEY = 'tc-scoot-bomb-1';
+  function scootBomb(force) {
+    return new Promise(done => {
+      if (!force && store.get(BOOM_KEY)) return done();
+      store.set(BOOM_KEY, '1');
+      const box = document.createElement('button');
+      box.type = 'button'; box.className = 'boom'; box.setAttribute('aria-label', 'Scoot blew it!! Tap to close.');
+      box.innerHTML = '<span class="boom-stage">'
+        + '<svg class="boom-burst" viewBox="0 0 460 460" aria-hidden="true"><polygon fill="#FF6A3D" points="230,2 258,105 329,25 324,113 408,88 345,174 452,179 380,230 452,281 345,286 408,372 324,347 329,435 258,355 230,458 197,376 131,435 150,330 52,372 95,295 8,281 102,230 8,179 95,165 52,88 150,130 131,25 197,84"/><polygon fill="#F2C230" points="248,66 261,140 318,90 297,163 370,142 320,199 394,212 324,241 386,284 310,281 347,347 281,310 284,386 241,324 212,394 199,320 142,370 163,297 90,318 140,261 66,248 136,219 74,176 150,179 113,113 179,150 176,74 219,136"/></svg>'
+        + '<span class="boom-bit" style="transform:rotate(0deg)"><i></i></span><span class="boom-bit" style="transform:rotate(30deg)"><i></i></span><span class="boom-bit" style="transform:rotate(60deg)"><i></i></span><span class="boom-bit" style="transform:rotate(90deg)"><i></i></span><span class="boom-bit" style="transform:rotate(120deg)"><i></i></span><span class="boom-bit" style="transform:rotate(150deg)"><i></i></span><span class="boom-bit" style="transform:rotate(180deg)"><i></i></span><span class="boom-bit" style="transform:rotate(210deg)"><i></i></span><span class="boom-bit" style="transform:rotate(240deg)"><i></i></span><span class="boom-bit" style="transform:rotate(270deg)"><i></i></span><span class="boom-bit" style="transform:rotate(300deg)"><i></i></span><span class="boom-bit" style="transform:rotate(330deg)"><i></i></span>'
+        + '<span class="boom-drop"><span class="boom-shake">'
+        + '<svg class="boom-body" viewBox="0 0 240 280" aria-hidden="true">'
+        + '<path d="M132 62 C136 30 160 16 196 34" fill="none" stroke="#B98B4A" stroke-width="7" stroke-linecap="round"/>'
+        + '<g class="boom-spark"><polygon fill="#F2C230" points="196,14 201,28 216,26 205,36 212,50 197,42 184,52 188,37 176,28 191,28"/><circle cx="196" cy="34" r="6" fill="#fff"/></g>'
+        + '<rect x="104" y="56" width="52" height="26" rx="5" fill="#2B2F36"/>'
+        + '<circle cx="120" cy="170" r="104" fill="#15181D"/><circle cx="120" cy="170" r="104" fill="#FF3B1F" class="boom-hot"/>'
+        + '<path d="M44 132 C58 96 88 78 118 76" fill="none" stroke="#5A616B" stroke-width="9" stroke-linecap="round" opacity="0.7"/>'
+        + '</svg>'
+        + '<img class="boom-face" src="headshots/scotty.webp" alt="Scotty">'
+        + '</span></span></span>'
+        + '<span class="boom-text">Scoot blew it!!</span><span class="boom-hint">Tap anywhere to close</span><span class="boom-flash"></span>';
+      let closed = false;
+      const close = () => { if (closed) return; closed = true; box.remove(); done(); };
+      box.onclick = close;
+      document.body.appendChild(box);
+      setTimeout(close, 8000);
+    });
+  }
+
   /* ---------- Go ---------- */
   (async () => {
     await loadAll();
+    if (loaded) await scootBomb(location.hash === '#boom');
+    if (location.hash === '#boom') history.replaceState(null, '', location.pathname + location.search);
     await checkAdmin();
     const fromLink = handleHash();
     retryAll();
