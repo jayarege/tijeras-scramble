@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="tc-build" content="2026-12-19.8">
+<meta name="tc-build" content="2026-12-19.9">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0A1830">
 <title>Strikerdot Christmas Showdown: Live Leaderboard</title>
@@ -149,7 +149,7 @@ button { -webkit-tap-highlight-color: transparent; }
 @keyframes rainFace { 0% { transform: none; opacity: 1; } 55% { transform: scale(1.45) rotate(-10deg); opacity: 1; } 100% { transform: scale(1.5) rotate(-10deg); opacity: 0; } }
 /* Champions screen: shown every time the site opens, until it's closed */
 .champ { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 2900; display: flex; flex-direction: column; align-items: center; background: #071226; color: #fff; overflow-y: auto; -webkit-overflow-scrolling: touch; animation: champIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) both; }
-.champ-x { position: absolute; top: calc(8px + env(safe-area-inset-top)); right: 8px; z-index: 2; min-width: 64px; min-height: 44px; padding: 0 14px; border: 1.5px solid rgba(255, 255, 255, 0.7); border-radius: 8px; background: rgba(7, 18, 38, 0.78); color: #fff; font: 700 15px/1 var(--body); cursor: pointer; }
+.champ-x { position: absolute; top: calc(8px + env(safe-area-inset-top)); right: 8px; z-index: 60; min-width: 64px; min-height: 44px; padding: 0 14px; border: 1.5px solid rgba(255, 255, 255, 0.7); border-radius: 8px; background: rgba(7, 18, 38, 0.78); color: #fff; font: 700 15px/1 var(--body); cursor: pointer; }
 .champ-pic { flex: none; width: 100%; max-width: 560px; height: 100vw; max-height: 56vh; background: #13305A; }
 .champ-pic img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; }
 .champ-txt { width: 100%; max-width: 560px; padding: 16px 16px calc(18px + env(safe-area-inset-bottom)); text-align: center; }
@@ -917,9 +917,9 @@ dialog.sheet.shim[open] { position: fixed; top: 0; left: 0; right: 0; z-index: 1
   /* ---------- Bombs over Scotty's team scorecard: they keep falling while it's open ---------- */
   let rainStop = null;
   const endRain = () => { if (rainStop) { rainStop(); rainStop = null; } };
-  function bombRain() {
+  function bombRain(host) {
     const layer = document.createElement('div'); layer.className = 'rain'; layer.setAttribute('aria-hidden', 'true');
-    sheet.appendChild(layer);
+    (host || sheet).appendChild(layer);
     const raf = window.requestAnimationFrame || (f => setTimeout(f, 16));
     const BOMB = '<svg class="rain-burst" viewBox="0 0 460 460"><polygon fill="#FF6A3D" points="230,2 265,100 344,33 325,135 427,116 360,195 458,230 360,265 427,344 325,325 344,427 265,360 230,458 195,360 116,427 135,325 33,344 100,265 2,230 100,195 33,116 135,135 116,33 195,100"/><polygon fill="#F2C230" points="251,71 265,145 327,103 303,174 378,169 321,218 389,251 315,265 357,327 286,303 291,378 242,321 209,389 195,315 133,357 157,286 82,291 139,242 71,209 145,195 103,133 174,157 169,82 218,139"/></svg>'
       + '<svg class="rain-body" viewBox="0 0 240 280"><path d="M132 62 C136 30 160 16 196 34" fill="none" stroke="#B98B4A" stroke-width="9" stroke-linecap="round"/><polygon fill="#F2C230" points="196,10 202,27 220,25 207,37 215,54 197,44 181,56 186,38 172,27 190,27"/><rect x="104" y="56" width="52" height="26" rx="5" fill="#2B2F36"/><circle cx="120" cy="170" r="104" fill="#15181D"/><path d="M44 132 C58 96 88 78 118 76" fill="none" stroke="#5A616B" stroke-width="9" stroke-linecap="round" opacity="0.7"/></svg>'
@@ -1316,7 +1316,7 @@ dialog.sheet.shim[open] { position: fixed; top: 0; left: 0; right: 0; z-index: 1
 
   /* ---------- Auto-update: when a new version of the site is published, phones reload themselves ---------- */
   // Bump BUILD and the tc-build meta tag together on every publish.
-  const BUILD = '2026-12-19.8';
+  const BUILD = '2026-12-19.9';
   let newerBuild = null, updateBusy = false;
   const sheetIsOpen = () => !!(sheet.open || sheet.hasAttribute('open'));
   const typing = () => { const a = document.activeElement; return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); };
@@ -1385,11 +1385,14 @@ dialog.sheet.shim[open] { position: fixed; top: 0; left: 0; right: 0; z-index: 1
       box.innerHTML = '<button type="button" class="champ-x">Close</button>'
         + '<div class="champ-pic"><img src="champions.jpg" alt="The champions on the course"></div>'
         + '<div class="champ-txt"><p>2026 Strikerdot Christmas<br>Invitational Showdown</p><h2>Champions!</h2><button type="button" class="btn block">See the leaderboard</button></div>';
-      const close = () => { if (box.parentNode) { box.parentNode.removeChild(box); document.documentElement.style.overflow = ''; done(); } };
+      let stopBombs = null;
+      const close = () => { if (box.parentNode) { if (stopBombs) stopBombs(); box.parentNode.removeChild(box); document.documentElement.style.overflow = ''; done(); } };
       box.querySelector('.champ-x').onclick = close;
       box.querySelector('.btn').onclick = close;
       document.documentElement.style.overflow = 'hidden';
       document.body.appendChild(box);
+      // Scotty bombs fall and blow up over the champions screen until it's closed.
+      try { stopBombs = bombRain(box); } catch (e) { stopBombs = null; }
     });
   }
 
