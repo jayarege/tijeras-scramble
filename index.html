@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="tc-build" content="2026-12-19.6">
+<meta name="tc-build" content="2026-12-19.7">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0A1830">
 <title>Strikerdot Christmas Showdown: Live Leaderboard</title>
@@ -134,6 +134,30 @@ button { -webkit-tap-highlight-color: transparent; }
   .boom-burst, .boom-bit, .boom-spark { display: none; }
   .boom-text { transform: rotate(-3deg); }
 }
+/* Bombs raining over Scotty's team scorecard */
+.rain { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 5; overflow: hidden; pointer-events: none; }
+.rain-b { position: absolute; top: 0; will-change: transform; }
+.rain-b > svg.rain-body, .rain-b > img, .rain-b > svg.rain-burst { position: absolute; }
+.rain-body { top: 0; left: 0; width: 100%; height: 100%; }
+.rain-b > img { left: 24.2%; top: 38.6%; width: 51.6%; height: 44.3%; border-radius: 50%; border: 2px solid #F2C230; background: #13305A; object-fit: cover; }
+.rain-burst { left: -75%; top: -46%; width: 250%; height: 214.3%; opacity: 0; }
+.rain-b.pop .rain-body { animation: rainGone 0.22s ease-out both; }
+.rain-b.pop .rain-burst { animation: rainBurst 0.65s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.rain-b.pop > img { animation: rainFace 0.65s cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes rainGone { to { transform: scale(1.8); opacity: 0; } }
+@keyframes rainBurst { 0% { transform: scale(0.1) rotate(-25deg); opacity: 1; } 55% { transform: scale(1); opacity: 1; } 100% { transform: scale(1.1); opacity: 0; } }
+@keyframes rainFace { 0% { transform: none; opacity: 1; } 55% { transform: scale(1.45) rotate(-10deg); opacity: 1; } 100% { transform: scale(1.5) rotate(-10deg); opacity: 0; } }
+/* Champions screen: shown every time the site opens, until it's closed */
+.champ { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 2900; display: flex; flex-direction: column; align-items: center; background: #071226; color: #fff; overflow-y: auto; -webkit-overflow-scrolling: touch; animation: champIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.champ-x { position: absolute; top: calc(8px + env(safe-area-inset-top)); right: 8px; z-index: 2; min-width: 64px; min-height: 44px; padding: 0 14px; border: 1.5px solid rgba(255, 255, 255, 0.7); border-radius: 8px; background: rgba(7, 18, 38, 0.78); color: #fff; font: 700 15px/1 var(--body); cursor: pointer; }
+.champ-pic { flex: none; width: 100%; max-width: 560px; height: 100vw; max-height: 56vh; background: #13305A; }
+.champ-pic img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; }
+.champ-txt { width: 100%; max-width: 560px; padding: 16px 16px calc(18px + env(safe-area-inset-bottom)); text-align: center; }
+.champ-txt p { margin: 0; font: 700 17px/1.2 var(--display); letter-spacing: 0.06em; text-transform: uppercase; color: rgba(255, 255, 255, 0.9); }
+.champ-txt h2 { margin: 4px 0 16px; font: 800 15vw/0.95 var(--display); letter-spacing: 0.02em; text-transform: uppercase; color: var(--gold); }
+@media (min-width: 440px) { .champ-txt h2 { font-size: 66px; } }
+@keyframes champIn { from { opacity: 0; transform: scale(1.03); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .champ { animation: none; } }
 .tv-tick { display: flex; align-items: center; gap: 10px; padding: 7px 10px; background: #071226; border-top: 1px solid rgba(255, 255, 255, 0.12); font: 600 12px/1.25 var(--body); color: rgba(255, 255, 255, 0.85); }
 .tv-tick b { flex: none; padding: 4px 8px; background: #1C6FB0; color: #fff; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; font-size: 11px; }
 .tv-tick b.final { background: #fff; color: #0D2140; }
@@ -449,6 +473,7 @@ dialog.sheet.shim[open] { position: fixed; top: 0; left: 0; right: 0; z-index: 1
   }
   let sheetRender = null, sheetLocked = false, sheetSwipe = false, sheetInHistory = false, closingFromBack = false, backPendingUntil = 0;
   function openSheet(title, render, { onClose, swipe } = {}) {
+    endRain();
     sheetSwipe = !!swipe;
     sheetRender = () => {
       const keepScroll = sheet.scrollTop;
@@ -469,6 +494,7 @@ dialog.sheet.shim[open] { position: fixed; top: 0; left: 0; right: 0; z-index: 1
       // Closed with the Close button or a swipe: drop the history entry we added, so Back stays on this site.
       if (sheetInHistory && !closingFromBack) { sheetInHistory = false; backPendingUntil = Date.now() + 350; history.back(); }
       closingFromBack = false;
+      endRain();
       if (onClose) onClose();
     };
     sheetRender();
@@ -888,6 +914,40 @@ dialog.sheet.shim[open] { position: fixed; top: 0; left: 0; right: 0; z-index: 1
   function fullCardSheet() {
     openSheet(() => (ev && ev.name) || 'Scorecard', () => ({ body: teams.length ? [el('p', { class: 'sub center', style: 'margin:-4px 0 10px' }, 'Swipe left or right to go back.'), contestsPanel(teams), nine(1, teams), nine(10, teams), totals(teams)] : el('p', null, 'No teams yet.') }), { swipe: true });
   }
+  /* ---------- Bombs over Scotty's team scorecard: they keep falling while it's open ---------- */
+  let rainStop = null;
+  const endRain = () => { if (rainStop) { rainStop(); rainStop = null; } };
+  function bombRain() {
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
+    const layer = document.createElement('div'); layer.className = 'rain'; layer.setAttribute('aria-hidden', 'true');
+    sheet.appendChild(layer);
+    const raf = window.requestAnimationFrame || (f => setTimeout(f, 16));
+    const BOMB = '<svg class="rain-burst" viewBox="0 0 460 460"><polygon fill="#FF6A3D" points="230,2 265,100 344,33 325,135 427,116 360,195 458,230 360,265 427,344 325,325 344,427 265,360 230,458 195,360 116,427 135,325 33,344 100,265 2,230 100,195 33,116 135,135 116,33 195,100"/><polygon fill="#F2C230" points="251,71 265,145 327,103 303,174 378,169 321,218 389,251 315,265 357,327 286,303 291,378 242,321 209,389 195,315 133,357 157,286 82,291 139,242 71,209 145,195 103,133 174,157 169,82 218,139"/></svg>'
+      + '<svg class="rain-body" viewBox="0 0 240 280"><path d="M132 62 C136 30 160 16 196 34" fill="none" stroke="#B98B4A" stroke-width="9" stroke-linecap="round"/><polygon fill="#F2C230" points="196,10 202,27 220,25 207,37 215,54 197,44 181,56 186,38 172,27 190,27"/><rect x="104" y="56" width="52" height="26" rx="5" fill="#2B2F36"/><circle cx="120" cy="170" r="104" fill="#15181D"/><path d="M44 132 C58 96 88 78 118 76" fill="none" stroke="#5A616B" stroke-width="9" stroke-linecap="round" opacity="0.7"/></svg>'
+      + '<img src="headshots/scotty.webp" alt="">';
+    const spawn = () => {
+      if (document.visibilityState !== 'visible' || layer.childElementCount >= 7) return;
+      const W = layer.clientWidth || window.innerWidth, H = layer.clientHeight || window.innerHeight;
+      const size = 58 + Math.random() * 40, h = size * 280 / 240;
+      const b = document.createElement('span'); b.className = 'rain-b';
+      b.style.width = size + 'px'; b.style.height = h + 'px';
+      b.style.left = Math.round(Math.random() * Math.max(0, W - size)) + 'px';
+      b.style.transform = `translateY(${-h - 20}px) rotate(${Math.round(Math.random() * 40 - 20)}deg)`;
+      b.innerHTML = BOMB;
+      layer.appendChild(b);
+      const dur = 0.85 + Math.random() * 0.8, y = H * (0.12 + Math.random() * 0.7);
+      raf(() => raf(() => {
+        b.style.transition = `transform ${dur.toFixed(2)}s cubic-bezier(0.45, 0, 0.9, 0.55)`;
+        b.style.transform = `translateY(${Math.round(y)}px) rotate(${Math.round(Math.random() * 50 - 25)}deg)`;
+      }));
+      setTimeout(() => { b.classList.add('pop'); setTimeout(() => { if (b.parentNode) b.parentNode.removeChild(b); }, 700); }, dur * 1000 + 60);
+    };
+    const timer = setInterval(spawn, 430);
+    spawn();
+    return () => { clearInterval(timer); if (layer.parentNode) layer.parentNode.removeChild(layer); };
+  }
+  const isScootTeam = t => !!t && playersOf(t).some(n => String(n).trim().toLowerCase() === 'scotty');
+
   function teamCardSheet(teamId) {
     openSheet(() => { const t = teamById(teamId); return t ? t.name : 'Scorecard'; }, () => {
       const t = teamById(teamId);
@@ -902,6 +962,7 @@ dialog.sheet.shim[open] { position: fixed; top: 0; left: 0; right: 0; z-index: 1
         nine(1, [t]), nine(10, [t]), totals([t]), contestsPanel([t])
       ], foot: edit };
     }, { swipe: true });
+    if (isScootTeam(teamById(teamId))) rainStop = bombRain();
   }
 
   /* ---------- Keep score ---------- */
@@ -1251,7 +1312,7 @@ dialog.sheet.shim[open] { position: fixed; top: 0; left: 0; right: 0; z-index: 1
 
   /* ---------- Auto-update: when a new version of the site is published, phones reload themselves ---------- */
   // Bump BUILD and the tc-build meta tag together on every publish.
-  const BUILD = '2026-12-19.6';
+  const BUILD = '2026-12-19.7';
   let newerBuild = null, updateBusy = false;
   const sheetIsOpen = () => !!(sheet.open || sheet.hasAttribute('open'));
   const typing = () => { const a = document.activeElement; return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); };
@@ -1312,9 +1373,27 @@ dialog.sheet.shim[open] { position: fixed; top: 0; left: 0; right: 0; z-index: 1
     });
   }
 
+  /* ---------- Champions screen: every time the site opens; stays until closed ---------- */
+  function champSplash() {
+    return new Promise(done => {
+      const box = document.createElement('div');
+      box.className = 'champ'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', '2026 Strikerdot Christmas Invitational Showdown Champions!');
+      box.innerHTML = '<button type="button" class="champ-x">Close</button>'
+        + '<div class="champ-pic"><img src="champions.jpg" alt="The champions on the course"></div>'
+        + '<div class="champ-txt"><p>2026 Strikerdot Christmas<br>Invitational Showdown</p><h2>Champions!</h2><button type="button" class="btn block">See the leaderboard</button></div>';
+      const close = () => { if (box.parentNode) { box.parentNode.removeChild(box); document.documentElement.style.overflow = ''; done(); } };
+      box.querySelector('.champ-x').onclick = close;
+      box.querySelector('.btn').onclick = close;
+      document.documentElement.style.overflow = 'hidden';
+      document.body.appendChild(box);
+    });
+  }
+
   /* ---------- Go ---------- */
   (async () => {
+    const splash = champSplash();
     await loadAll();
+    await splash;
     if (loaded) await scootBomb(location.hash === '#boom');
     if (location.hash === '#boom') history.replaceState(null, '', location.pathname + location.search);
     await checkAdmin();
